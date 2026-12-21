@@ -1,0 +1,217 @@
+"""
+simulator.py - find where the stream first meets a surface.
+
+The world (side view) is made of straight-line "surfaces":
+    - the urinal profile           -> stream is CAUGHT
+    - the wall below the urinal    -> stream is MISSED
+    - the underside of the lip     -> stream is MISSED
+    - the wall above the urinal    -> stream is MISSED
+    - the floor                    -> stream is MISSED
+
+The stream is also a chain of short straight lines (from stream.py). We walk
+along the stream from the body and stop at the first surface it crosses.
+If it is caught, we also report the impinging angle: the angle between the
+stream and the surface, where 90 degrees means it hits head-on and small
+angles mean it glances along the surface (little splash).
+"""
+
+import math
+
+import config
+
+
+def make_surface(x1_m, z1_m, x2_m, z2_m, kind):
+    """
+    Make one straight surface.
+
+    Inputs:
+        x1_m, z1_m - start point, in metres (distance from wall, height).
+        x2_m, z2_m - end point, in metres.
+        kind       - text label: "urinal", "wall_below", "underside",
+                     "wall_above" or "floor".
+
+    Output:
+        a dictionary holding the two end points and the kind.
+    """
+    surface = {"x1_m": x1_m, "z1_m": z1_m, "x2_m": x2_m, "z2_m": z2_m, "kind": kind}
+    return surface
+
+
+def build_surfaces(profile_x_m, profile_z_m):
+    """
+    Turn a urinal profile into the list of surfaces the stream can hit.
+
+    Inputs:
+        profile_x_m - array of profile distances from the wall, in metres
+                      (point 0 is the lip, the last point is on the wall).
+        profile_z_m - array of profile heights above the floor, in metres.
+
+    Output:
+        list of surface dictionaries (see make_surface).
+    """
+    surfaces = []
+
+    # One surface for each pair of neighbouring profile points.
+    # These are the inside of the urinal, so hitting them means "caught".
+    for index in range(len(profile_x_m) - 1):
+        surface = make_surface(profile_x_m[index], profile_z_m[index],
+                               profile_x_m[index + 1], profile_z_m[index + 1],
+                               "urinal")
+        surfaces.append(surface)
+
+    # Read the lip and the top from the two ends of the profile.
+    lip_x_m = profile_x_m[0]
+    lip_z_m = profile_z_m[0]
+    top_z_m = profile_z_m[len(profile_z_m) - 1]
+
+    # The flat underside of the lip, from the lip back to the wall.
+    surfaces.append(make_surface(lip_x_m, lip_z_m, 0.0, lip_z_m, "underside"))
+
+    # The wall below the urinal, from the floor up to the lip height.
+    surfaces.append(make_surface(0.0, 0.0, 0.0, lip_z_m, "wall_below"))
+
+    # The wall above the urinal, from its top up to the top of the scene.
+    surfaces.append(make_surface(0.0, top_z_m, 0.0, config.WALL_TOP_HEIGHT_M, "wall_above"))
+
+    # The floor, from the wall out into the room.
+    surfaces.append(make_surface(0.0, 0.0, config.FLOOR_LENGTH_M, 0.0, "floor"))
+
+    return surfaces
+
+
+def segment_intersection(ax_m, az_m, bx_m, bz_m, surface):
+    """
+    Check whether the stream piece A->B crosses one surface.
+
+    Method: write the stream piece as A + s*(B - A) and the surface as
+    C + u*(D - C). Where they cross, both give the same point; solving the
+    two equations (x and z) gives s and u. They cross only if both s and u
+    are between 0 and 1.
+
+    Inputs:
+        ax_m, az_m - start of the stream piece, in metres.
+        bx_m, bz_m - end of the stream piece, in metres.
+        surface    - a surface dictionary.
+
+    Output:
+        s, the fraction (0 to 1) along the stream piece where it crosses,
+        or None if it does not cross.
+    """
+    # Direction of the stream piece (r) and of the surface (d).
+    rx_m = bx_m - ax_m
+    rz_m = bz_m - az_m
+    dx_m = surface["x2_m"] - surface["x1_m"]
+    dz_m = surface["z2_m"] - surface["z1_m"]
+
+    # The "cross product" of the two directions. If it is zero the two
+    # lines are parallel (or the surface has no length) and never cross.
+    denominator = rx_m * dz_m - rz_m * dx_m
+    if abs(denominator) < 1e-15:
+        return None
+
+    # Vector from the start of the stream piece to the start of the surface.
+    qx_m = surface["x1_m"] - ax_m
+    qz_m = surface["z1_m"] - az_m
+
+    # Solve for s (along the stream) and u (along the surface).
+    s = (qx_m * dz_m - qz_m * dx_m) / denominator
+    u = (qx_m * rz_m - qz_m * rx_m) / denominator
+
+    # Only a real crossing if the point is inside both pieces.
+    if s < 0.0 or s > 1.0:
+        return None
+    if u < 0.0 or u > 1.0:
+        return None
+    return s
+
+
+def impinging_angle_deg(stream_dx_m, stream_dz_m, surface):
+    """
+    Angle between the stream direction and a surface, in degrees.
+
+    Inputs:
+        stream_dx_m, stream_dz_m - direction of the stream where it hits.
+        surface                  - the surface dictionary it hits.
+
+    Output:
+        angle in degrees, from 0 (stream runs along the surface) to
+        90 (stream hits the surface head-on).
+    """
+    surface_dx_m = surface["x2_m"] - surface["x1_m"]
+    surface_dz_m = surface["z2_m"] - surface["z1_m"]
+
+    # Dot product and lengths of the two directions.
+    dot = stream_dx_m * surface_dx_m + stream_dz_m * surface_dz_m
+    stream_length = math.sqrt(stream_dx_m * stream_dx_m + stream_dz_m * stream_dz_m)
+    surface_length = math.sqrt(surface_dx_m * surface_dx_m + surface_dz_m * surface_dz_m)
+
+    # cos(angle) = |dot| / (lengths). We use the absolute value because we
+    # want the angle between two lines (0 to 90), not between two arrows.
+    # min(..., 1.0) protects acos from tiny rounding errors above 1.
+    cos_angle = abs(dot) / (stream_length * surface_length)
+    cos_angle = min(cos_angle, 1.0)
+    angle_deg = math.degrees(math.acos(cos_angle))
+    return angle_deg
+
+
+def simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m):
+    """
+    Find where the stream first meets the urinal, the wall or the floor.
+
+    Inputs:
+        stream_x_m, stream_z_m   - stream points from stream.stream_trajectory(), metres.
+        profile_x_m, profile_z_m - urinal profile from geometry.build_profile(), metres.
+
+    Output:
+        a dictionary with:
+            "result"      - "caught" or "missed"
+            "angle_deg"   - impinging angle in degrees if caught, else None
+            "splash_free" - True if caught at or below the critical angle,
+                            False if caught above it, None if missed
+            "hit_surface" - kind of surface hit ("urinal", "floor", ...),
+                            or "none" if nothing was hit
+            "hit_x_m", "hit_z_m" - where it hit, in metres (None if nothing hit)
+    """
+    surfaces = build_surfaces(profile_x_m, profile_z_m)
+
+    # Walk along the stream one short piece at a time, from the body onwards.
+    for index in range(len(stream_x_m) - 1):
+        ax_m = stream_x_m[index]
+        az_m = stream_z_m[index]
+        bx_m = stream_x_m[index + 1]
+        bz_m = stream_z_m[index + 1]
+
+        # Check this piece against every surface. If it crosses more than
+        # one (e.g. near a corner), keep the crossing closest to A, because
+        # the stream reaches that one first.
+        best_s = None
+        best_surface = None
+        for surface in surfaces:
+            s = segment_intersection(ax_m, az_m, bx_m, bz_m, surface)
+            if s is not None:
+                if best_s is None or s < best_s:
+                    best_s = s
+                    best_surface = surface
+
+        # Nothing crossed on this piece: move on to the next piece.
+        if best_surface is None:
+            continue
+
+        # Work out the hit point on the stream piece.
+        hit_x_m = ax_m + best_s * (bx_m - ax_m)
+        hit_z_m = az_m + best_s * (bz_m - az_m)
+
+        # Hitting the urinal is a catch: also report the angle.
+        if best_surface["kind"] == "urinal":
+            angle_deg = impinging_angle_deg(bx_m - ax_m, bz_m - az_m, best_surface)
+            splash_free = angle_deg <= config.CRITICAL_ANGLE_DEG
+            return {"result": "caught", "angle_deg": angle_deg, "splash_free": splash_free,
+                    "hit_surface": "urinal", "hit_x_m": hit_x_m, "hit_z_m": hit_z_m}
+
+        # Anything else (wall, floor, underside) is a miss.
+        return {"result": "missed", "angle_deg": None, "splash_free": None,
+                "hit_surface": best_surface["kind"], "hit_x_m": hit_x_m, "hit_z_m": hit_z_m}
+
+    # The stream ended without touching anything (should not normally happen).
+    return {"result": "missed", "angle_deg": None, "splash_free": None,
+            "hit_surface": "none", "hit_x_m": None, "hit_z_m": None}

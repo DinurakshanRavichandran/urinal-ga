@@ -1,0 +1,75 @@
+# urinal-ga
+
+CM4607 coursework: designing a splash-free urinal profile with a genetic
+algorithm (GA) helped by a machine-learning (ML) surrogate model.
+
+## Project goal
+
+This project extends Thurairajah et al. 2025, *"Splash-free urinals for global
+sustainability and accessibility"*, PNAS Nexus, doi
+[10.1093/pnasnexus/pgaf087](https://doi.org/10.1093/pnasnexus/pgaf087).
+
+The paper found that splashing nearly stops when the urine stream meets the
+urinal surface at an angle of **30 degrees or less**. It models the stream in
+side view as parabolas `z = k*r^2` that leave the urethra horizontally.
+
+The plan:
+
+1. **Step 1 (done):** a 2D side-view simulator. Given a user and a urinal
+   profile, it finds where the stream lands. It reports "caught" or "missed",
+   and the impinging angle when caught.
+2. **Step 2 (to do):** a GA that searches urinal profiles (a short list of
+   control-point numbers) for low impinging angles across many users.
+3. **Step 3 (to do):** an ML surrogate that predicts the simulator's output,
+   so the GA can run faster.
+
+## How to run
+
+You need Python 3 and the packages in `requirements.txt`.
+
+```
+python -m venv venv
+venv\Scripts\activate          (Windows)   or   source venv/bin/activate   (Mac/Linux)
+pip install -r requirements.txt
+```
+
+Run the tests:
+
+```
+python -m tests.test_simulator
+```
+
+Run Step 1. It prints a results table and saves `outputs/step1.png`:
+
+```
+python run_step1.py
+```
+
+Run both commands from the project folder (the folder this README is in).
+
+## Folder guide
+
+| Path | What it is |
+|---|---|
+| `config.py` | Every constant in one place, each labelled with its source: `[PAPER]`, `[PHYSICS]`, `[NUMERICAL]` or `[TODO]` placeholder |
+| `src/users.py` | Creates one user (inseam height, standing distance, flow rate, aim angle) |
+| `src/stream.py` | Exit speed (flow rate / outlet area) and the stream's projectile path |
+| `src/geometry.py` | Builds a urinal side profile from control offsets (the future GA chromosome); also the baseline "commercial" bowl |
+| `src/simulator.py` | Finds the first surface the stream crosses; returns caught/missed and the impinging angle |
+| `src/ga.py` | Placeholder for the genetic algorithm |
+| `src/surrogate.py` | Placeholder for the ML surrogate |
+| `tests/test_simulator.py` | Simple checks of the simulator |
+| `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the baseline bowl |
+| `outputs/` | Generated plots (not stored in git) |
+
+## Coordinate system
+
+Side view, in metres. `x` is the horizontal distance from the wall
+(`x = 0` is the wall, and the user stands at positive `x`). `z` is the height
+above the floor.
+
+## Placeholder values
+
+Some values in `config.py` are **not** yet from a source. They are marked
+`[TODO]` and listed in `config.TODO_VALUES`. `run_step1.py` prints them every
+time it runs. Results stay provisional until these values are replaced.

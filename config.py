@@ -1,0 +1,141 @@
+"""
+config.py - every constant used by the project, in one place.
+
+Each constant has a comment saying where it comes from:
+  [PAPER]     Thurairajah et al. 2025, "Splash-free urinals for global
+              sustainability and accessibility", PNAS Nexus,
+              doi 10.1093/pnasnexus/pgaf087
+  [PHYSICS]   a standard physical constant or unit conversion
+  [NUMERICAL] a setting for the computer simulation, not a physical fact
+  [TODO]      a PLACEHOLDER. The number is NOT from a source. It is only
+              there so the code can run. It must be replaced with a
+              sourced value before any results are reported.
+
+Coordinate system used everywhere (2D side view):
+  x = horizontal distance from the wall the urinal hangs on, in metres.
+      x = 0 is the wall; x grows towards the user.
+  z = height above the floor, in metres. z = 0 is the floor.
+"""
+
+# ---------------------------------------------------------------------------
+# Physical constants
+# ---------------------------------------------------------------------------
+
+# Acceleration due to gravity. [PHYSICS] standard gravity, 9.81 m/s^2.
+GRAVITY_M_PER_S2 = 9.81
+
+# ---------------------------------------------------------------------------
+# Splash criterion
+# ---------------------------------------------------------------------------
+
+# Splash nearly stops when the stream meets the surface at this angle or less.
+# [PAPER] critical impinging angle of 30 degrees.
+CRITICAL_ANGLE_DEG = 30.0
+
+# ---------------------------------------------------------------------------
+# Users
+# ---------------------------------------------------------------------------
+
+# Inseam heights of the user population, in centimetres.
+# [PAPER] 5th, 50th and 95th percentile inseam heights.
+INSEAM_HEIGHT_5TH_CM = 79.6
+INSEAM_HEIGHT_50TH_CM = 86.6
+INSEAM_HEIGHT_95TH_CM = 93.3
+
+# The same three heights as a list, with a label for each, so scripts
+# can loop over them.
+INSEAM_HEIGHTS_CM = [INSEAM_HEIGHT_5TH_CM, INSEAM_HEIGHT_50TH_CM, INSEAM_HEIGHT_95TH_CM]
+INSEAM_LABELS = ["5th", "50th", "95th"]
+
+# Urine flow rates, in litres per minute.
+# [PAPER] flow rates 0.4, 0.7 and 1.9 L/min.
+FLOW_RATES_L_PER_MIN = [0.4, 0.7, 1.9]
+
+# Aim angle of the stream as it leaves the body, in degrees above horizontal
+# (pointing towards the wall). 0 means the stream leaves horizontally.
+# [PAPER] the paper models the stream as parabolas z = k*r^2 that leave
+# the urethra horizontally, so the angle is 0.
+AIM_ANGLE_DEG = 0.0
+
+# ASSUMPTION (not a number): the stream leaves the body at a height equal
+# to the user's inseam height. This is how this project uses the paper's
+# inseam heights. TODO: check this against the paper's methods section.
+
+# Diameter of the stream where it leaves the body (the outlet), in millimetres.
+# It is used to turn the flow rate into an exit speed:
+#   speed = flow rate / outlet area.
+# [TODO] PLACEHOLDER - NOT a sourced value. Find a sourced value.
+URETHRA_OUTLET_DIAMETER_MM = 5.0
+
+# Horizontal distance from the stream's exit point to the wall, in centimetres.
+# [TODO] PLACEHOLDER - NOT a sourced value. Find a sourced value
+# (e.g. from the paper or from standing-position studies).
+STANDING_DISTANCE_CM = 40.0
+
+# ---------------------------------------------------------------------------
+# Urinal geometry
+# ---------------------------------------------------------------------------
+
+# Range of heights of the urinal lip (front rim) above the floor, in millimetres.
+# [PAPER] lip height range 140 to 430 mm.
+LIP_HEIGHT_MIN_MM = 140.0
+LIP_HEIGHT_MAX_MM = 430.0
+
+# Lip height of the "commercial" baseline bowl, in millimetres.
+# [TODO] PLACEHOLDER - uses the paper's upper limit (430 mm) only as a
+# stand-in. Replace with the lip height of a real commercial urinal.
+BASELINE_LIP_HEIGHT_MM = LIP_HEIGHT_MAX_MM
+
+# How far the lip of the baseline bowl sticks out from the wall, in millimetres.
+# [TODO] PLACEHOLDER - NOT a sourced value. Measure or source a real urinal.
+BASELINE_BOWL_DEPTH_MM = 350.0
+
+# Height of the top of the baseline bowl above its lip, in millimetres.
+# [TODO] PLACEHOLDER - NOT a sourced value. Measure or source a real urinal.
+BASELINE_BOWL_HEIGHT_MM = 600.0
+
+# Number of control points that describe a urinal profile. These numbers
+# will later be the GA chromosome.
+# [NUMERICAL] a design choice: more points = more freedom, slower search.
+NUM_CONTROL_POINTS = 6
+
+# ---------------------------------------------------------------------------
+# Simulation settings
+# ---------------------------------------------------------------------------
+
+# Time between two points of the stream trajectory, in seconds.
+# [NUMERICAL] small enough that the line between two points is almost straight.
+TIME_STEP_S = 0.0005
+
+# Longest time we follow the stream, in seconds.
+# [NUMERICAL] much longer than any stream takes to fall about 1 m to the floor.
+MAX_TIME_S = 2.0
+
+# Height of the wall drawn above the urinal, in metres.
+# [NUMERICAL] only closes off the simulated space; not a property of a room.
+WALL_TOP_HEIGHT_M = 2.5
+
+# How far the floor extends from the wall, in metres.
+# [NUMERICAL] only closes off the simulated space; not a property of a room.
+FLOOR_LENGTH_M = 5.0
+
+# ---------------------------------------------------------------------------
+# Unit conversions [PHYSICS]
+# ---------------------------------------------------------------------------
+
+CM_TO_M = 0.01
+MM_TO_M = 0.001
+LITRES_TO_M3 = 0.001
+MINUTES_TO_S = 60.0
+
+# ---------------------------------------------------------------------------
+# List of placeholders, so scripts can warn about them when they run.
+# ---------------------------------------------------------------------------
+
+TODO_VALUES = [
+    "URETHRA_OUTLET_DIAMETER_MM",
+    "STANDING_DISTANCE_CM",
+    "BASELINE_LIP_HEIGHT_MM",
+    "BASELINE_BOWL_DEPTH_MM",
+    "BASELINE_BOWL_HEIGHT_MM",
+]

@@ -1,0 +1,109 @@
+"""
+test_simulator.py - simple checks that the simulator behaves sensibly.
+
+Run from the project folder with:
+    python -m tests.test_simulator
+
+Each test is a plain function that uses "assert". If an assert is false,
+Python stops with an AssertionError and the test has failed.
+"""
+
+import math
+
+from src import geometry
+from src import simulator
+from src import stream
+from src import users
+
+
+def test_exit_speed_matches_hand_calculation():
+    """Exit speed should equal flow rate / outlet area, worked out by hand."""
+    # 0.6 L/min = 0.6 / 1000 / 60 = 1e-5 m^3/s.
+    # A 2 mm diameter outlet has area pi * (0.001 m)^2.
+    expected_speed_m_per_s = 1e-5 / (math.pi * 0.001 * 0.001)
+    speed_m_per_s = stream.exit_speed_m_per_s(0.6, 2.0)
+    assert abs(speed_m_per_s - expected_speed_m_per_s) < 1e-9
+
+
+def test_flat_wall_head_on_gives_about_90_degrees():
+    """A fast horizontal stream hitting a flat vertical wall should hit at about 90 degrees."""
+    # A "urinal" whose offsets are all 0 is just the flat wall itself,
+    # from 0.4 m up to 1.2 m.
+    flat_offsets_m = [0.0, 0.0, 0.0, 0.0]
+    profile_x_m, profile_z_m = geometry.build_profile(flat_offsets_m, 0.4, 1.2)
+
+    # User 10 cm from the wall, stream leaving horizontally at 80 cm.
+    # A 1 mm outlet makes the stream very fast, so gravity bends it very
+    # little before it reaches the wall.
+    user = users.make_user(80.0, 10.0, 1.9, 0.0)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=1.0)
+
+    result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+    assert result["result"] == "caught"
+    assert result["angle_deg"] > 85.0
+
+
+def test_45_degree_slope_gives_about_45_degrees():
+    """A fast horizontal stream hitting a 45 degree slope should hit at about 45 degrees."""
+    # Slope from (0.4 m out, 0.4 m high) back to the wall at (0, 0.8 m):
+    # each step up of 0.1 m moves 0.1 m closer to the wall.
+    slope_offsets_m = [0.4, 0.3, 0.2, 0.1]
+    profile_x_m, profile_z_m = geometry.build_profile(slope_offsets_m, 0.4, 0.8)
+
+    user = users.make_user(60.0, 60.0, 1.9, 0.0)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=1.0)
+
+    result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+    assert result["result"] == "caught"
+    assert abs(result["angle_deg"] - 45.0) < 2.0
+
+
+def test_stream_aimed_away_misses():
+    """A stream aimed away from the wall (180 degrees) should miss and land on the floor."""
+    control_offsets_m, lip_height_m, top_height_m = geometry.baseline_bowl_offsets()
+    profile_x_m, profile_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
+
+    user = users.make_user(86.6, 40.0, 0.7, 180.0)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user)
+
+    result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+    assert result["result"] == "missed"
+    assert result["hit_surface"] == "floor"
+    assert result["angle_deg"] is None
+
+
+def test_stream_below_lip_misses():
+    """A stream that starts below the lip and falls should miss (hits wall below or floor)."""
+    flat_offsets_m = [0.3, 0.2, 0.1]
+    profile_x_m, profile_z_m = geometry.build_profile(flat_offsets_m, 0.4, 1.0)
+
+    # Exit height 20 cm is below the 40 cm lip.
+    user = users.make_user(20.0, 10.0, 1.9, 0.0)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=1.0)
+
+    result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+    assert result["result"] == "missed"
+
+
+# Run every test when this file is run directly, and report the results.
+if __name__ == "__main__":
+    tests_to_run = [
+        test_exit_speed_matches_hand_calculation,
+        test_flat_wall_head_on_gives_about_90_degrees,
+        test_45_degree_slope_gives_about_45_degrees,
+        test_stream_aimed_away_misses,
+        test_stream_below_lip_misses,
+    ]
+    number_failed = 0
+    for test_function in tests_to_run:
+        try:
+            test_function()
+            print("PASS  " + test_function.__name__)
+        except AssertionError:
+            print("FAIL  " + test_function.__name__)
+            number_failed = number_failed + 1
+    print(str(len(tests_to_run) - number_failed) + " of " + str(len(tests_to_run)) + " tests passed")
+
+    # Exit with code 1 if anything failed, so scripts and CI can notice.
+    if number_failed > 0:
+        raise SystemExit(1)

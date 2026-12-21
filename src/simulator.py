@@ -171,6 +171,8 @@ def simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m):
             "hit_surface" - kind of surface hit ("urinal", "floor", ...),
                             or "none" if nothing was hit
             "hit_x_m", "hit_z_m" - where it hit, in metres (None if nothing hit)
+            "hit_index"   - index of the last stream point before the hit
+                            (useful for drawing the stream only up to the hit)
     """
     surfaces = build_surfaces(profile_x_m, profile_z_m)
 
@@ -206,12 +208,15 @@ def simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m):
             angle_deg = impinging_angle_deg(bx_m - ax_m, bz_m - az_m, best_surface)
             splash_free = angle_deg <= config.CRITICAL_ANGLE_DEG
             return {"result": "caught", "angle_deg": angle_deg, "splash_free": splash_free,
-                    "hit_surface": "urinal", "hit_x_m": hit_x_m, "hit_z_m": hit_z_m}
+                    "hit_surface": "urinal", "hit_x_m": hit_x_m, "hit_z_m": hit_z_m,
+                    "hit_index": index}
 
         # Anything else (wall, floor, underside) is a miss.
         return {"result": "missed", "angle_deg": None, "splash_free": None,
-                "hit_surface": best_surface["kind"], "hit_x_m": hit_x_m, "hit_z_m": hit_z_m}
+                "hit_surface": best_surface["kind"], "hit_x_m": hit_x_m, "hit_z_m": hit_z_m,
+                "hit_index": index}
 
     # The stream ended without touching anything (should not normally happen).
     return {"result": "missed", "angle_deg": None, "splash_free": None,
-            "hit_surface": "none", "hit_x_m": None, "hit_z_m": None}
+            "hit_surface": "none", "hit_x_m": None, "hit_z_m": None,
+            "hit_index": len(stream_x_m) - 1}

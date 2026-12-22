@@ -2,11 +2,11 @@
 simulator.py - find where the stream first meets a surface.
 
 The world (side view) is made of straight-line "surfaces":
-    - the urinal profile           -> stream is CAUGHT
-    - the wall below the urinal    -> stream is MISSED
-    - the underside of the lip     -> stream is MISSED
-    - the wall above the urinal    -> stream is MISSED
-    - the floor                    -> stream is MISSED
+    - the urinal profile                     -> stream is CAUGHT
+    - the front face, from the lip to floor  -> stream is MISSED
+    - the wall below the profile's end       -> stream is MISSED
+    - the wall above the profile's end       -> stream is MISSED
+    - the floor                              -> stream is MISSED
 
 The stream is also a chain of short straight lines (from stream.py). We walk
 along the stream from the body and stop at the first surface it crosses.
@@ -27,7 +27,7 @@ def make_surface(x1_m, z1_m, x2_m, z2_m, kind):
     Inputs:
         x1_m, z1_m - start point, in metres (distance from wall, height).
         x2_m, z2_m - end point, in metres.
-        kind       - text label: "urinal", "wall_below", "underside",
+        kind       - text label: "urinal", "front_face", "wall_below",
                      "wall_above" or "floor".
 
     Output:
@@ -44,6 +44,8 @@ def build_surfaces(profile_x_m, profile_z_m):
     Inputs:
         profile_x_m - array of profile distances from the wall, in metres
                       (point 0 is the lip, the last point is on the wall).
+                      The profile may go up (bowl) or down (Cornucopia)
+                      from the lip to the wall.
         profile_z_m - array of profile heights above the floor, in metres.
 
     Output:
@@ -59,19 +61,21 @@ def build_surfaces(profile_x_m, profile_z_m):
                                "urinal")
         surfaces.append(surface)
 
-    # Read the lip and the top from the two ends of the profile.
+    # Read the lip (first point) and the end on the wall (last point).
     lip_x_m = profile_x_m[0]
     lip_z_m = profile_z_m[0]
-    top_z_m = profile_z_m[len(profile_z_m) - 1]
+    end_z_m = profile_z_m[len(profile_z_m) - 1]
 
-    # The flat underside of the lip, from the lip back to the wall.
-    surfaces.append(make_surface(lip_x_m, lip_z_m, 0.0, lip_z_m, "underside"))
+    # The front face of the urinal, straight down from the lip to the floor.
+    # A stream that falls short of the lip lands here (or on the floor).
+    surfaces.append(make_surface(lip_x_m, lip_z_m, lip_x_m, 0.0, "front_face"))
 
-    # The wall below the urinal, from the floor up to the lip height.
-    surfaces.append(make_surface(0.0, 0.0, 0.0, lip_z_m, "wall_below"))
+    # The wall below the point where the profile meets it.
+    surfaces.append(make_surface(0.0, 0.0, 0.0, end_z_m, "wall_below"))
 
-    # The wall above the urinal, from its top up to the top of the scene.
-    surfaces.append(make_surface(0.0, top_z_m, 0.0, config.WALL_TOP_HEIGHT_M, "wall_above"))
+    # The wall above that point, up to the top of the scene. A stream that
+    # flies over the urinal lands here.
+    surfaces.append(make_surface(0.0, end_z_m, 0.0, config.WALL_TOP_HEIGHT_M, "wall_above"))
 
     # The floor, from the wall out into the room.
     surfaces.append(make_surface(0.0, 0.0, config.FLOOR_LENGTH_M, 0.0, "floor"))
@@ -211,7 +215,7 @@ def simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m):
                     "hit_surface": "urinal", "hit_x_m": hit_x_m, "hit_z_m": hit_z_m,
                     "hit_index": index}
 
-        # Anything else (wall, floor, underside) is a miss.
+        # Anything else (wall, floor, front face) is a miss.
         return {"result": "missed", "angle_deg": None, "splash_free": None,
                 "hit_surface": best_surface["kind"], "hit_x_m": hit_x_m, "hit_z_m": hit_z_m,
                 "hit_index": index}

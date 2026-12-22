@@ -17,7 +17,9 @@ The plan:
 
 1. **Step 1 (done):** a 2D side-view simulator. Given a user and a urinal
    profile, it finds where the stream lands. It reports "caught" or "missed",
-   and the impinging angle when caught.
+   and the impinging angle when caught. It is checked against two baselines:
+   a commercial bowl and the paper's Cornucopia, whose wall is traced so
+   streams from its design point hit at 30 degrees.
 2. **Step 2 (to do):** a GA that searches urinal profiles (a short list of
    control-point numbers) for low impinging angles across many users.
 3. **Step 3 (to do):** an ML surrogate that predicts the simulator's output,
@@ -39,7 +41,8 @@ Run the tests:
 python -m tests.test_simulator
 ```
 
-Run Step 1. It prints a results table and saves `outputs/step1.png`:
+Run Step 1. It prints one results table per outlet diameter and urinal,
+and saves `outputs/step1_compare.png`:
 
 ```
 python run_step1.py
@@ -54,12 +57,13 @@ Run both commands from the project folder (the folder this README is in).
 | `config.py` | Every constant in one place, each labelled with its source: `[PAPER]`, `[PHYSICS]`, `[NUMERICAL]` or `[TODO]` placeholder |
 | `src/users.py` | Creates one user (inseam height, standing distance, flow rate, aim angle) |
 | `src/stream.py` | Exit speed (flow rate / outlet area) and the stream's projectile path |
-| `src/geometry.py` | Builds a urinal side profile from control offsets (the future GA chromosome); also the baseline "commercial" bowl |
+| `src/geometry.py` | Builds a smooth (cubic spline) urinal side profile from control offsets (the future GA chromosome); the baseline "commercial" bowl; the Cornucopia traced at 30 degrees |
 | `src/simulator.py` | Finds the first surface the stream crosses; returns caught/missed and the impinging angle |
+| `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
 | `src/ga.py` | Placeholder for the genetic algorithm |
 | `src/surrogate.py` | Placeholder for the ML surrogate |
 | `tests/test_simulator.py` | Simple checks of the simulator |
-| `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the baseline bowl |
+| `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
 | `outputs/` | Generated plots (not stored in git) |
 
 ## Coordinate system
@@ -71,5 +75,6 @@ above the floor.
 ## Placeholder values
 
 Some values in `config.py` are **not** yet from a source. They are marked
-`[TODO]` and listed in `config.TODO_VALUES`. `run_step1.py` prints them every
-time it runs. Results stay provisional until these values are replaced.
+`[TODO]` and listed in `config.TODO_VALUES`. The splash curve in
+`src/splash_model.py` is also a placeholder. `run_step1.py` prints all of
+these every time it runs. Results stay provisional until they are replaced.

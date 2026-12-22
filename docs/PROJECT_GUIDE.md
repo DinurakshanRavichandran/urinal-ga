@@ -441,8 +441,9 @@ and prints PASS or FAIL.
   cannot describe a shape that folds back over itself. The Cornucopia is
   traced directly instead.
 - **Numerical settings:** time step 0.0005 s, Euler step 0.5 mm, 200 profile
-  samples. These are small enough that answers change very little if they are
-  made smaller.
+  samples. They were chosen to be small. They have not yet been checked by
+  halving them and comparing results (TODO). The Euler step's error is known
+  to be small: the Cornucopia angles are within 0.01 degrees of 30.
 
 ---
 

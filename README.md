@@ -64,6 +64,7 @@ Run both commands from the project folder (the folder this README is in).
 | `src/surrogate.py` | Placeholder for the ML surrogate |
 | `tests/test_simulator.py` | Simple checks of the simulator |
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
+| `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `outputs/` | Generated plots (not stored in git) |
 
 ## Coordinate system

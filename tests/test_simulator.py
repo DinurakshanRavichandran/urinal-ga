@@ -13,6 +13,7 @@ import math
 import config
 from src import geometry
 from src import simulator
+from src import splash_model
 from src import stream
 from src import users
 
@@ -103,6 +104,12 @@ def test_cornucopia_hit_at_30_degrees_from_design_point():
         assert abs(result["angle_deg"] - config.CRITICAL_ANGLE_DEG) < 2.0
 
 
+def test_placeholder_splash_model_anchor_points():
+    """The placeholder splash curve gives 1 head-on and about 0.05 at the critical angle."""
+    assert abs(splash_model.relative_splash(90.0) - 1.0) < 1e-9
+    assert abs(splash_model.relative_splash(config.CRITICAL_ANGLE_DEG) - 0.05) < 1e-9
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
@@ -112,6 +119,7 @@ if __name__ == "__main__":
         test_stream_aimed_away_misses,
         test_stream_below_lip_misses,
         test_cornucopia_hit_at_30_degrees_from_design_point,
+        test_placeholder_splash_model_anchor_points,
     ]
     number_failed = 0
     for test_function in tests_to_run:

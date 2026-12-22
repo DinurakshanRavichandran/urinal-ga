@@ -32,6 +32,13 @@ GRAVITY_M_PER_S2 = 9.81
 # [PAPER] critical impinging angle of 30 degrees.
 CRITICAL_ANGLE_DEG = 30.0
 
+# Relative splash Q*/Q*90 at the critical angle (splash compared with a
+# head-on, 90 degree hit).
+# [PAPER] "at theta = 30 deg, the splash is reduced by about 95% from
+# maximum splash", so Q*/Q*90 is about 0.05 at 30 degrees.
+# Used only by the PLACEHOLDER curve in src/splash_model.py.
+SPLASH_RELATIVE_AT_CRITICAL = 0.05
+
 # ---------------------------------------------------------------------------
 # Users
 # ---------------------------------------------------------------------------

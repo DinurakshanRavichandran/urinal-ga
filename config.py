@@ -107,6 +107,32 @@ NUM_CONTROL_POINTS = 6
 PROFILE_SAMPLES = 200
 
 # ---------------------------------------------------------------------------
+# Cornucopia profile (second baseline, from the paper)
+# ---------------------------------------------------------------------------
+# The paper's Cornucopia wall meets every stream parabola z = k*r^2 at the
+# critical angle (its Eqs. 1 and 4). The paper gives the shape without units
+# (scaled by inseam height) and does not state where the curve starts, so
+# the start point below is a placeholder.
+
+# Height of the design source point (where the streams start), in cm.
+# [PAPER] the median inseam height (86.6 cm), the paper's main test height.
+# Using it as the single design point is this project's choice.
+CORNUCOPIA_DESIGN_HEIGHT_CM = INSEAM_HEIGHT_50TH_CM
+
+# The design source point stands STANDING_DISTANCE_CM from the wall (a TODO above).
+
+# Start of the curve (its lip), measured from the design source point:
+# horizontal distance towards the wall, and drop below the source, in cm.
+# [TODO] PLACEHOLDERS - NOT from the paper. They set where the curve starts,
+# and so how large and how high the Cornucopia is.
+CORNUCOPIA_START_DISTANCE_CM = 5.0
+CORNUCOPIA_START_DROP_CM = 6.0
+
+# Size of each small horizontal Euler step when tracing the curve, in mm.
+# [NUMERICAL] small enough that the traced curve is smooth.
+CORNUCOPIA_STEP_MM = 0.5
+
+# ---------------------------------------------------------------------------
 # Simulation settings
 # ---------------------------------------------------------------------------
 
@@ -145,4 +171,6 @@ TODO_VALUES = [
     "BASELINE_LIP_HEIGHT_MM",
     "BASELINE_BOWL_DEPTH_MM",
     "BASELINE_BOWL_HEIGHT_MM",
+    "CORNUCOPIA_START_DISTANCE_CM",
+    "CORNUCOPIA_START_DROP_CM",
 ]

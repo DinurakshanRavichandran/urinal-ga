@@ -139,3 +139,77 @@ def baseline_bowl_offsets():
         control_offsets_m.append(offset_m)
 
     return control_offsets_m, lip_height_m, top_height_m
+
+
+def cornucopia_profile():
+    """
+    Side profile of the paper's Cornucopia, traced so that every stream from
+    the design source point meets it at the critical angle (30 degrees).
+
+    How it works (paper, Eqs. 1 and 4):
+      Put the origin at the design source point. Let r be the horizontal
+      distance from the source towards the wall, and z the drop BELOW the
+      source (z measured downward). A stream that leaves horizontally
+      follows a parabola z = k * r^2; faster streams have smaller k.
+
+      Through any point (r, z) passes exactly one of these parabolas, the one
+      with k = z / r^2. Its slope there is dz/dr = 2 * k * r = 2 * z / r, so
+      the stream's direction is atan(2z/r) below horizontal.
+
+      We want the wall to cross that stream at exactly 30 degrees, so the
+      wall's direction must be atan(2z/r) - 30 deg or atan(2z/r) + 30 deg.
+      We use MINUS: the wall is then 30 deg shallower than the stream, so the
+      stream arrives from above, from the open side of the urinal. With PLUS
+      the wall would be steeper and the stream would reach it from
+      underneath, through the solid part. (The paper writes +/- and does
+      not say which sign the Cornucopia uses: TODO, confirm.)
+
+      So the wall slope is  dz/dr = tan(atan(2z/r) - 30 deg).
+      We cannot write the curve down directly in this simple form, so we
+      trace it with Euler steps: from the current point, take a small step
+      in r and move z by (slope * step). Repeat until the wall is reached.
+
+    Inputs:  none (reads the CORNUCOPIA_* and STANDING_DISTANCE_CM values in config.py).
+    Outputs:
+        x_m - numpy array of distances from the wall, in metres.
+        z_m - numpy array of heights above the floor, in metres.
+        Point 0 is the lip; the last point is on the wall (x = 0).
+    """
+    # Where the design source point is, in the wall/floor coordinates.
+    source_height_m = config.CORNUCOPIA_DESIGN_HEIGHT_CM * config.CM_TO_M
+    source_distance_m = config.STANDING_DISTANCE_CM * config.CM_TO_M
+
+    # Start point of the curve (the lip), in the source coordinates (r, z down).
+    r_m = config.CORNUCOPIA_START_DISTANCE_CM * config.CM_TO_M
+    z_down_m = config.CORNUCOPIA_START_DROP_CM * config.CM_TO_M
+    step_m = config.CORNUCOPIA_STEP_MM * config.MM_TO_M
+    critical_angle_rad = math.radians(config.CRITICAL_ANGLE_DEG)
+
+    # Store each traced point, converted to wall/floor coordinates:
+    #   distance from wall = source distance - r
+    #   height above floor = source height - drop
+    x_list_m = [source_distance_m - r_m]
+    z_list_m = [source_height_m - z_down_m]
+
+    # Trace the curve with Euler steps until it reaches the wall (r equals
+    # the source's distance from the wall) or the floor.
+    while r_m < source_distance_m and z_down_m < source_height_m:
+        # Direction of the stream through this point, and of the wall.
+        stream_angle_rad = math.atan(2.0 * z_down_m / r_m)
+        wall_slope = math.tan(stream_angle_rad - critical_angle_rad)
+
+        # Do not step past the wall: shorten the last step if needed.
+        this_step_m = step_m
+        if r_m + this_step_m > source_distance_m:
+            this_step_m = source_distance_m - r_m
+
+        # One Euler step: move along the wall direction.
+        r_m = r_m + this_step_m
+        z_down_m = z_down_m + wall_slope * this_step_m
+
+        x_list_m.append(source_distance_m - r_m)
+        z_list_m.append(source_height_m - z_down_m)
+
+    x_array_m = np.array(x_list_m)
+    z_array_m = np.array(z_list_m)
+    return x_array_m, z_array_m

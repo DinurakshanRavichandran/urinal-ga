@@ -10,6 +10,7 @@ Python stops with an AssertionError and the test has failed.
 
 import math
 
+import config
 from src import geometry
 from src import simulator
 from src import stream
@@ -85,6 +86,23 @@ def test_stream_below_lip_misses():
     assert result["result"] == "missed"
 
 
+def test_cornucopia_hit_at_30_degrees_from_design_point():
+    """Streams from the Cornucopia's design source point should hit it at 30 +/- 2 degrees."""
+    profile_x_m, profile_z_m = geometry.cornucopia_profile()
+
+    # Two different stream speeds from the design source point (median
+    # height, standing distance from config), both leaving horizontally.
+    # Different speeds follow different parabolas and land on different
+    # parts of the curve, but all should meet it at the critical angle.
+    for outlet_diameter_mm in [3.0, 5.0]:
+        user = users.make_user(config.CORNUCOPIA_DESIGN_HEIGHT_CM, config.STANDING_DISTANCE_CM,
+                               0.7, 0.0)
+        stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm)
+        result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+        assert result["result"] == "caught"
+        assert abs(result["angle_deg"] - config.CRITICAL_ANGLE_DEG) < 2.0
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
@@ -93,6 +111,7 @@ if __name__ == "__main__":
         test_45_degree_slope_gives_about_45_degrees,
         test_stream_aimed_away_misses,
         test_stream_below_lip_misses,
+        test_cornucopia_hit_at_30_degrees_from_design_point,
     ]
     number_failed = 0
     for test_function in tests_to_run:

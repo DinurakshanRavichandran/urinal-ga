@@ -53,6 +53,24 @@ def warn_about_placeholders():
     print()
 
 
+def splash_free_for_display(angle_deg):
+    """
+    Decide whether to LABEL a hit "splash-free" in tables and plots.
+
+    It allows a small tolerance above the critical angle, because the
+    Cornucopia is traced with Euler steps and its angles come out a tiny bit
+    over 30 degrees (about 30.006). This is for display only: the simulator's
+    own "splash_free" result still uses the strict limit.
+
+    Input:
+        angle_deg - impact angle, in degrees.
+    Output:
+        True if angle_deg <= CRITICAL_ANGLE_DEG + SPLASH_FREE_TOLERANCE_DEG, else False.
+    """
+    limit_deg = config.CRITICAL_ANGLE_DEG + config.SPLASH_FREE_TOLERANCE_DEG
+    return angle_deg <= limit_deg
+
+
 def run_all_users(profile_x_m, profile_z_m, outlet_diameter_mm):
     """
     Simulate all 9 users (3 heights x 3 flow rates) on one urinal profile.
@@ -90,7 +108,7 @@ def run_all_users(profile_x_m, profile_z_m, outlet_diameter_mm):
             if result["angle_deg"] is not None:
                 angle_text = round(result["angle_deg"], 1)
                 relative_splash_text = round(splash_model.relative_splash(result["angle_deg"]), 3)
-                if result["splash_free"]:
+                if splash_free_for_display(result["angle_deg"]):
                     splash_text = "yes"
                 else:
                     splash_text = "no"
@@ -120,8 +138,9 @@ def plot_streams(axes, profile_x_m, profile_z_m, streams, title):
     Draw one urinal profile and its streams on one set of axes.
 
     Each stream is drawn only up to where it lands, and coloured by result:
-    green solid line + circle   = caught at or below the critical angle,
-    red dashed line + circle    = caught above the critical angle,
+    green solid line + circle   = caught at or below the critical angle
+                                  (with the small display tolerance),
+    red dashed line + circle    = caught above it,
     grey dotted line + cross    = missed.
     Line style and marker repeat the colour's meaning, so the plot can be
     read without colour too.
@@ -141,7 +160,7 @@ def plot_streams(axes, profile_x_m, profile_z_m, streams, title):
             colour = MISSED_COLOUR
             line_style = ":"
             marker = "x"
-        elif result["splash_free"]:
+        elif splash_free_for_display(result["angle_deg"]):
             colour = GOOD_COLOUR
             line_style = "-"
             marker = "o"

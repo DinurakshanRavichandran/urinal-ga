@@ -110,6 +110,15 @@ def test_placeholder_splash_model_anchor_points():
     assert abs(splash_model.relative_splash(config.CRITICAL_ANGLE_DEG) - 0.05) < 1e-9
 
 
+def test_outlet_sensitivity_cases_inside_sourced_range():
+    """Every outlet diameter we run must lie inside the sourced physiological range."""
+    smallest_mm = config.OUTLET_DIAMETER_RANGE_MM[0]
+    largest_mm = config.OUTLET_DIAMETER_RANGE_MM[1]
+    for outlet_diameter_mm in config.URETHRA_OUTLET_DIAMETERS_MM:
+        assert outlet_diameter_mm >= smallest_mm
+        assert outlet_diameter_mm <= largest_mm
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
@@ -120,6 +129,7 @@ if __name__ == "__main__":
         test_stream_below_lip_misses,
         test_cornucopia_hit_at_30_degrees_from_design_point,
         test_placeholder_splash_model_anchor_points,
+        test_outlet_sensitivity_cases_inside_sourced_range,
     ]
     number_failed = 0
     for test_function in tests_to_run:

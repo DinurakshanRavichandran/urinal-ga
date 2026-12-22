@@ -118,8 +118,8 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 - **Uncertain:**
   - Some Cornucopia rows show "30.0" but "splash_free = no". The true value is
     about 30.006 to 30.009 degrees, just over 30, because the Euler steps used
-    to trace the curve are not perfectly exact. We have not added a tolerance,
-    because that is a modelling choice.
+    to trace the curve are not perfectly exact. (Resolved in Step 1d with a
+    display tolerance.)
   - The Cornucopia's start point is a placeholder, so its size and position
     are not the paper's.
   - The paper writes the angle as "±30 degrees" and does not say which sign the
@@ -132,6 +132,45 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 - **What we did:** we wrote this `docs/PROJECT_GUIDE.md`.
 - **Why:** so every part can be understood and defended in the viva.
 - **Output:** no code changed.
+
+### Step 1d: Step 1 validation, fixes before Step 2 (2026-12-22)
+
+- **What the tables showed:** this summarises Step 1b with the fixes below.
+  - **Baseline bowl:** every caught stream hits at 58.9 to 89.1 degrees, for
+    all 3 outlet sizes. No hit is splash-free. Relative splash is 0.51 to 1.0.
+    One stream misses (5th percentile, 0.4 L/min, 7 mm): it is too slow, so it
+    falls short of the lip.
+  - **Cornucopia, design height (50th percentile):** every stream that lands
+    on it hits at 30.0 degrees and is now labelled splash-free. That is 5
+    streams across the 3 outlet sizes. Relative splash is 0.05. The other
+    50th percentile streams either fall short of the lip (too slow) or fly
+    over the top onto the wall (too fast).
+  - **Cornucopia, 95th percentile:** 36.9 to 41.5 degrees. Better than the
+    bowl, but not splash-free, because this user is not at the design height.
+  - **Cornucopia, 5th percentile:** always misses.
+- **Decisions:**
+  1. **Display tolerance of 0.1 degrees.** In printed tables and plots, a hit
+     is labelled splash-free if its angle is at most 30.1 degrees
+     (`SPLASH_FREE_TOLERANCE_DEG`). It covers the Euler step error, because
+     the Cornucopia angles come out at about 30.006 to 30.009 degrees. It is
+     for display only: the simulator's own `splash_free` result is still
+     strict (at most 30.0). The GA will use the strict value later.
+  2. **Outlet diameter now has a source.** Wheeler et al. 2012 (PLoS ONE,
+     doi 10.1371/journal.pone.0047133) tested orifice circumferences of 6 to
+     33 mm, to reflect the physiological range. Diameter = circumference ÷ π,
+     so that is about 2 to 10.5 mm (`OUTLET_DIAMETER_RANGE_MM`). Wheeler et al.
+     is also the paper's ref. 22, the basis of its test nozzle. We keep
+     [3, 5, 7] mm as sensitivity cases. They are a choice, but they now sit
+     inside a sourced range. A new test checks that they do.
+  3. **The 5th percentile misses are a placeholder effect.** `config.py` now
+     says that these misses come from the placeholder Cornucopia start point
+     (lip at 80.6 cm, above the 79.6 cm source), not from the paper.
+- **Still a placeholder:**
+  - Standing distance (40 cm).
+  - The baseline bowl's lip height, depth and height (430, 350 and 600 mm).
+  - The Cornucopia start point (5 cm out, 6 cm down).
+  - The splash curve, which waits for the paper's Eq. 7.
+  - The numerical step sizes, which have not yet been checked by halving them.
 
 ---
 
@@ -330,7 +369,7 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Output:** a dictionary with:
   - `result` ("caught" or "missed");
   - `angle_deg` (only if caught);
-  - `splash_free` (angle ≤ 30);
+  - `splash_free` (strictly angle ≤ 30, with no tolerance);
   - `hit_surface`;
   - `hit_x_m` and `hit_z_m`;
   - `hit_index` (the last stream point before the hit, used for plotting).
@@ -358,7 +397,17 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Does:** prints every value in `config.TODO_VALUES`, plus a note that the
   splash model is a placeholder.
 - **Why:** so no one mistakes placeholder results for final results.
-- **Check:** the first lines of the script's output list 7 values.
+- **Check:** the first lines of the script's output list 6 values.
+
+#### `splash_free_for_display(angle_deg)`
+- **Does:** decides whether a hit is labelled "splash-free" in tables and plots.
+- **Input:** impact angle (degrees). **Output:** True or False.
+- **Why:** the Cornucopia's angles come out at about 30.006 degrees because
+  of the Euler steps. Without a tolerance, a design that is exactly 30
+  degrees in theory would be labelled "no".
+- **Maths:** True if angle ≤ 30 + 0.1 = 30.1 degrees. It is for display only;
+  the simulator keeps the strict limit.
+- **Check by hand:** 30.006 gives True; 30.2 gives False; 36.9 gives False.
 
 #### `run_all_users(profile_x_m, profile_z_m, outlet_diameter_mm)`
 - **Does:** runs 3 heights × 3 flow rates on one profile and one outlet size.
@@ -394,6 +443,7 @@ and prints PASS or FAIL.
 | `test_stream_below_lip_misses` | starts below the lip | missed |
 | `test_cornucopia_hit_at_30_degrees_from_design_point` | 2 speeds from the design point | 30 ± 2 degrees |
 | `test_placeholder_splash_model_anchor_points` | splash curve ends | 1 at 90 degrees, 0.05 at 30 degrees |
+| `test_outlet_sensitivity_cases_inside_sourced_range` | each of [3, 5, 7] mm | inside 2 to 10.5 mm |
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
@@ -413,17 +463,24 @@ and prints PASS or FAIL.
 | Splash about 0.05 at 30 degrees | placeholder splash curve | paper: "reduced by about 95%" at 30 degrees |
 | Cornucopia design height = 86.6 cm | Cornucopia source point | paper's median height; using it as the single design point is our choice |
 
+### Values from other sources, and our choices
+
+| Value | Used for | Source or reason |
+|---|---|---|
+| `OUTLET_DIAMETER_RANGE_MM` = (2.0, 10.5) | the physiological range of outlet sizes | Wheeler et al. 2012, PLoS ONE, doi 10.1371/journal.pone.0047133: orifice circumferences 6 to 33 mm, ÷ π |
+| `URETHRA_OUTLET_DIAMETERS_MM` = [3, 5, 7] | sensitivity cases, run one at a time | our choice, inside the sourced range (checked by a test) |
+| `SPLASH_FREE_TOLERANCE_DEG` = 0.1 | labelling hits splash-free in tables and plots only | numerical: covers the Euler step error (about 0.01 degrees) with a margin |
+
 ### Values NOT sourced yet (TODO placeholders)
 
 | Value | Placeholder | Why this number | Source |
 |---|---|---|---|
-| `URETHRA_OUTLET_DIAMETERS_MM` | [3, 5, 7] | a range to test sensitivity, chosen by the student | not sourced yet (the paper's nozzle is in its Supplementary S2) |
 | `STANDING_DISTANCE_CM` | 40 | only so the code runs | not sourced yet (the paper does not state it) |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
 | `BASELINE_BOWL_HEIGHT_MM` | 600 | only so the code runs | not sourced yet |
 | `CORNUCOPIA_START_DISTANCE_CM` | 5 | gives a curve that fits within 40 cm | not sourced yet (the paper does not state it) |
-| `CORNUCOPIA_START_DROP_CM` | 6 | same reason | not sourced yet |
+| `CORNUCOPIA_START_DROP_CM` | 6 | same reason; it puts the lip at 80.6 cm, so the 5th percentile (79.6 cm) always misses. That is a placeholder effect, not the paper's design | not sourced yet |
 | `splash_model.relative_splash` | sin^4.32 curve | matches 1 at 90 degrees and 0.05 at 30 degrees only | to be replaced by the paper's Eq. 7 |
 
 ### Modelling assumptions
@@ -457,14 +514,16 @@ python -m tests.test_simulator
 python run_step1.py
 ```
 
-**Correct test output:** seven `PASS` lines, then `7 of 7 tests passed`. Any
+**Correct test output:** eight `PASS` lines, then `8 of 8 tests passed`. Any
 `FAIL` means something is broken; the script then exits with code 1.
 
 **Correct `run_step1.py` output:**
-1. A warning listing 7 placeholder values and the placeholder splash model.
+1. A warning listing 6 placeholder values and the placeholder splash model.
 2. Six tables (bowl and Cornucopia, for 3, 5 and 7 mm), each with 9 rows.
-3. Bowl tables: every caught angle well above 30 (about 59 to 89 degrees).
-4. Cornucopia tables: rows for the 50th percentile that are caught show 30.0.
+3. Bowl tables: every caught angle well above 30 (about 59 to 89 degrees),
+   and `splash_free` is "no" on every caught row.
+4. Cornucopia tables: rows for the 50th percentile that are caught show 30.0,
+   with `splash_free` "yes" and `rel_splash` 0.05 (5 such rows in total).
 5. `Saved plot to outputs\step1_compare.png`.
 
 In the plot, the left column (bowl) has only red and grey streams. The right
@@ -534,13 +593,23 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   A: The bowl is always hit at about 59 to 89 degrees, so it always splashes.
   The Cornucopia gives 30.0 degrees for its design height, so the simulator
   reproduces the paper's design rule.
-- **Q: Why do some Cornucopia rows say 30.0 but "not splash-free"?**
-  A: The true value is about 30.006 degrees, a tiny Euler-step error, just over
-  the 30 degree limit. A small tolerance or a smaller step would fix it.
+- **Q: Why is there a 0.1 degree tolerance?**
+  A: The Cornucopia's angles come out at about 30.006 degrees, a tiny Euler-step
+  error. Without a tolerance, a design that is exactly 30 degrees in theory
+  would be labelled "not splash-free". The tolerance is only for labels in
+  tables and plots. The simulator still uses a strict 30 degrees.
+- **Q: Isn't a tolerance cheating?**
+  A: No. It is ten times larger than the measured error (0.01 degrees), but
+  much smaller than any real difference between designs. The bowl's best angle
+  is 58.9 degrees. The GA will use the strict value.
 - **Q: How sensitive are the results?**
   A: Very sensitive to the outlet diameter. Going from 3 to 7 mm changes k by
-  about 30 times, and changes which streams are caught. That is why this value
-  must be sourced.
+  about 30 times, and changes which streams are caught.
+- **Q: Where does the outlet diameter come from?**
+  A: Wheeler et al. 2012 (PLoS ONE) tested orifice circumferences of 6 to 33 mm
+  to reflect the physiological range. That is about 2 to 10.5 mm in diameter.
+  We run 3, 5 and 7 mm as sensitivity cases inside that range, because the
+  true value varies from person to person.
 - **Q: Why does the 5th percentile user miss the Cornucopia?**
   A: Their stream starts below the placeholder lip, so it cannot get in. This
   is caused by our placeholder start point, not by the paper's design.
@@ -551,8 +620,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   degree slope, misses when aimed away, 30 degrees on the Cornucopia, and an
   exit speed checked by hand.
 - **Q: Which numbers are not yet sourced?**
-  A: Outlet diameter, standing distance, bowl size, Cornucopia start point and
-  the splash curve. They are marked TODO in `config.py` and printed on every run.
+  A: Standing distance, bowl size, Cornucopia start point and the splash
+  curve. They are marked TODO in `config.py` and printed on every run. The
+  outlet diameter now has a sourced range (Wheeler et al. 2012).
 
 ### Later steps
 - **Q: What will the GA optimise?**

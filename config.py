@@ -5,6 +5,9 @@ Each constant has a comment saying where it comes from:
   [PAPER]     Thurairajah et al. 2025, "Splash-free urinals for global
               sustainability and accessibility", PNAS Nexus,
               doi 10.1093/pnasnexus/pgaf087
+  [SOURCE]    another published source, cited next to the value
+  [CHOICE]    a choice made for this project (e.g. sensitivity cases),
+              explained next to the value
   [PHYSICS]   a standard physical constant or unit conversion
   [NUMERICAL] a setting for the computer simulation, not a physical fact
   [TODO]      a PLACEHOLDER. The number is NOT from a source. It is only
@@ -31,6 +34,13 @@ GRAVITY_M_PER_S2 = 9.81
 # Splash nearly stops when the stream meets the surface at this angle or less.
 # [PAPER] critical impinging angle of 30 degrees.
 CRITICAL_ANGLE_DEG = 30.0
+
+# Tolerance used ONLY when labelling a hit "splash-free" in printed tables and
+# plots: a hit counts if angle <= CRITICAL_ANGLE_DEG + this tolerance, in degrees.
+# [NUMERICAL] covers the small error of the Euler steps used to trace the
+# Cornucopia (its angles come out at about 30.006 to 30.009 degrees, not
+# exactly 30). The simulator itself still uses the strict 30 degree limit.
+SPLASH_FREE_TOLERANCE_DEG = 0.1
 
 # Relative splash Q*/Q*90 at the critical angle (splash compared with a
 # head-on, 90 degree hit).
@@ -67,13 +77,19 @@ AIM_ANGLE_DEG = 0.0
 # Paper used inseam height as the user height cases (Thurairajah et al. 2025).
 # So the stream leaves the body at a height equal to the inseam height.
 
-# Diameters of the stream where it leaves the body (the outlet), in millimetres.
+# Physiological range of outlet (urethral orifice) diameters, in millimetres.
+# [SOURCE] Wheeler et al. 2012, PLoS ONE, doi 10.1371/journal.pone.0047133:
+# they tested orifice circumferences of 6 to 33 mm to reflect the
+# physiological range. Diameter = circumference / pi, so about 2 to 10.5 mm.
+# (Wheeler et al. is the paper's ref. 22, the basis of its test nozzle.)
+OUTLET_DIAMETER_RANGE_MM = (2.0, 10.5)
+
+# Outlet diameters used as sensitivity cases, in millimetres.
 # Each is used to turn the flow rate into an exit speed:
 #   speed = flow rate / outlet area.
 # Results are run for every value in the list, to show how sensitive they are.
-# [TODO] PLACEHOLDERS - NOT sourced values. The paper's nozzle is an
-# anatomically accurate urethra (its ref. 22, Supplementary S2) but no
-# diameter is given in the main text. Find a sourced value or range.
+# [CHOICE] sensitivity cases chosen by the student, inside the sourced range
+# above. No single "true" diameter is used, because it varies between people.
 URETHRA_OUTLET_DIAMETERS_MM = [3.0, 5.0, 7.0]
 
 # Horizontal distance from the stream's exit point to the wall, in centimetres.
@@ -132,6 +148,10 @@ CORNUCOPIA_DESIGN_HEIGHT_CM = INSEAM_HEIGHT_50TH_CM
 # horizontal distance towards the wall, and drop below the source, in cm.
 # [TODO] PLACEHOLDERS - NOT from the paper. They set where the curve starts,
 # and so how large and how high the Cornucopia is.
+# NOTE: with these values the lip is at 86.6 - 6.0 = 80.6 cm, above the 5th
+# percentile source height (79.6 cm). So in run_step1.py every 5th percentile
+# stream misses the Cornucopia. That miss comes from this PLACEHOLDER start
+# point, not from the paper's design.
 CORNUCOPIA_START_DISTANCE_CM = 5.0
 CORNUCOPIA_START_DROP_CM = 6.0
 
@@ -173,7 +193,6 @@ MINUTES_TO_S = 60.0
 # ---------------------------------------------------------------------------
 
 TODO_VALUES = [
-    "URETHRA_OUTLET_DIAMETERS_MM",
     "STANDING_DISTANCE_CM",
     "BASELINE_LIP_HEIGHT_MM",
     "BASELINE_BOWL_DEPTH_MM",

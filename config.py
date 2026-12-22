@@ -99,6 +99,11 @@ BASELINE_BOWL_HEIGHT_MM = 600.0
 # [NUMERICAL] a design choice: more points = more freedom, slower search.
 NUM_CONTROL_POINTS = 6
 
+# Number of points used to draw the smooth curve through the control points.
+# [NUMERICAL] dense enough that each little straight piece is about 1 cm or
+# shorter, so impact angles are measured on a smooth curve, not at corners.
+PROFILE_SAMPLES = 200
+
 # ---------------------------------------------------------------------------
 # Simulation settings
 # ---------------------------------------------------------------------------

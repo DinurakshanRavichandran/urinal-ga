@@ -70,8 +70,13 @@ def build_surfaces(profile_x_m, profile_z_m):
     # A stream that falls short of the lip lands here (or on the floor).
     surfaces.append(make_surface(lip_x_m, lip_z_m, lip_x_m, 0.0, "front_face"))
 
-    # The wall below the point where the profile meets it.
-    surfaces.append(make_surface(0.0, 0.0, 0.0, end_z_m, "wall_below"))
+    # The wall below the urinal, from the floor up to the lower of the lip
+    # and the profile's end. Stopping there means this surface never lies
+    # on top of the profile itself (e.g. a profile that runs up the wall).
+    wall_below_top_m = end_z_m
+    if lip_z_m < end_z_m:
+        wall_below_top_m = lip_z_m
+    surfaces.append(make_surface(0.0, 0.0, 0.0, wall_below_top_m, "wall_below"))
 
     # The wall above that point, up to the top of the scene. A stream that
     # flies over the urinal lands here.

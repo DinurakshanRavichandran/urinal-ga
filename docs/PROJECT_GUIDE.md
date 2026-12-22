@@ -1,0 +1,562 @@
+# Project guide: urinal-ga
+
+A learning guide for the CM4607 viva. It explains what every part of the
+project does, why it is there, and how to check it by hand.
+
+Rule: whenever code is added or changed, this guide is updated in the same
+commit (process log, file guide and function guide).
+
+---
+
+## 1. The big picture
+
+### The problem
+
+Urinals splash. Thurairajah et al. 2025 (PNAS Nexus, doi 10.1093/pnasnexus/pgaf087)
+found that splash nearly stops when the stream meets the surface at **30 degrees
+or less**. A head-on hit (90 degrees) splashes the most.
+
+So a good urinal is one whose surface meets every user's stream at a shallow
+angle. This project builds a tool to test urinal shapes, and later to search
+for good shapes with a genetic algorithm (GA) helped by a machine-learning (ML)
+model.
+
+### The pipeline
+
+```
+user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  ->  (later) GA and ML
+```
+
+1. **User data** (`src/users.py`). Who is using the urinal: their height, how
+   far from the wall they stand, their flow rate and their aim.
+2. **Stream** (`src/stream.py`). The path of the urine stream, worked out as a
+   thrown object under gravity (projectile motion).
+3. **Urinal profile** (`src/geometry.py`). The shape of the urinal seen from the
+   side. It is built from a short list of numbers, which will later be the GA's
+   "genes".
+4. **Simulator** (`src/simulator.py`). Finds the first thing the stream hits.
+   If it hits the urinal, it is "caught" and we measure the impact angle.
+   Otherwise it is "missed".
+5. **Splash** (`src/splash_model.py`). Turns the impact angle into a splash amount,
+   relative to a head-on hit.
+6. **Later: GA** (`src/ga.py`). Tries many shapes and keeps the best ones.
+7. **Later: ML surrogate** (`src/surrogate.py`). A fast model that predicts the
+   simulator's answer, so the GA can test more shapes quickly.
+
+### Everything is 2D, seen from the side
+
+- `x` = horizontal distance from the wall, in metres. The wall is `x = 0`.
+  The user stands at positive `x`.
+- `z` = height above the floor, in metres. The floor is `z = 0`.
+
+---
+
+## 2. Process log
+
+### Step 0: Project set-up (2026-12-22)
+
+- **What we did:** we created the folder structure, `requirements.txt`,
+  `.gitignore` and a `config.py` holding every constant. Each constant is
+  labelled with where it comes from: `[PAPER]`, `[PHYSICS]`, `[NUMERICAL]` or
+  `[TODO]`.
+- **Why:** one place for all numbers makes it easy to see which ones are
+  sourced and which are guesses. A placeholder can then never hide inside the
+  code.
+- **Output:** no results yet.
+- **Uncertain:** several physical numbers were not available, so they are
+  `[TODO]` placeholders (see section 5).
+
+### Step 1: First simulator (2026-12-22)
+
+- **What we did:** we wrote the user, stream, geometry and simulator modules,
+  plus a test file. `run_step1.py` runs the paper's 3 inseam heights × 3 flow
+  rates (9 users) on a simple "commercial" bowl.
+- **Why:** before searching for good shapes, we need a reliable way to score
+  one shape.
+- **Output:** all 9 streams were caught, at angles of about 60 to 76 degrees,
+  well above the 30 degree target. This matches the paper's message:
+  ordinary bowls are hit too steeply.
+- **Uncertain:** the profile was only 6 straight lines, so some angles were
+  measured at corners. All results depended on placeholder values.
+
+### Step 1b: Validation against the paper (2026-12-22)
+
+- **What we did:**
+  1. Profiles are now **smooth curves** (cubic splines) through the control
+     points, sampled at 200 points. This means angles are no longer measured
+     at corners.
+  2. The simulator now closes every urinal with a **front face** from the lip
+     down to the floor. This lets it handle shapes that slope down towards the
+     wall, not only shapes that rise towards it.
+  3. We added the paper's **Cornucopia** profile. It is traced step by step so
+     that every stream from one design point meets it at exactly 30 degrees.
+  4. We added a **placeholder splash model**: 1.0 for a head-on hit and 0.05 at
+     30 degrees (the paper says splash falls by about 95% at 30 degrees).
+  5. The outlet diameter is now a list **[3, 5, 7] mm**, run one value at a
+     time, to show how sensitive the results are.
+  6. `run_step1.py` now prints a table per outlet diameter and per urinal. It
+     also saves `outputs/step1_compare.png`, with the bowl and the Cornucopia
+     side by side and streams coloured green (30 degrees or less), red (above
+     30 degrees) or grey (missed).
+  7. We read the paper's online page to check how it builds the Cornucopia
+     (see section 5 for what it does and does not say).
+- **Why:** a simulator is only useful if it reproduces a known result. The
+  Cornucopia is designed to give 30 degrees, so the simulator must report
+  30 degrees for it.
+- **Output:**
+  - **Bowl:** every caught stream hits at 58.9 to 89.1 degrees. Not one is
+    30 degrees or less. Relative splash is 0.51 to 1.0.
+  - **Cornucopia:** every stream from the design height (50th percentile) that
+    lands on it hits at 30.0 degrees. The test confirms 29.98 and 29.99
+    degrees. Relative splash is 0.05.
+  - The 95th percentile user (not the design height) hits at 36.9 to 41.5
+    degrees. So the Cornucopia is best for the height it was designed for.
+  - The 5th percentile user always misses the Cornucopia. Their stream starts
+    at 79.6 cm, below the placeholder lip at 80.6 cm.
+  - Changing the outlet from 3 to 7 mm changes the stream's parabola constant
+    k by about 30 times. This completely changes which streams are caught.
+- **Uncertain:**
+  - Some Cornucopia rows show "30.0" but "splash_free = no". The true value is
+    about 30.006 to 30.009 degrees, just over 30, because the Euler steps used
+    to trace the curve are not perfectly exact. We have not added a tolerance,
+    because that is a modelling choice.
+  - The Cornucopia's start point is a placeholder, so its size and position
+    are not the paper's.
+  - The paper writes the angle as "±30 degrees" and does not say which sign the
+    Cornucopia uses. We chose minus (explained in section 4).
+  - In the commit history, one commit (`ea0dec9`) had a failing test. The
+    next commit (`a5ad4fa`) fixed it.
+
+### Step 1c: This guide (2026-12-22)
+
+- **What we did:** we wrote this `docs/PROJECT_GUIDE.md`.
+- **Why:** so every part can be understood and defended in the viva.
+- **Output:** no code changed.
+
+---
+
+## 3. File guide
+
+| File | What it contributes | Used by |
+|---|---|---|
+| `config.py` | Every constant in one place, each with its source. Also `TODO_VALUES`, the list of placeholders. | every file in `src/`, `run_step1.py`, the tests |
+| `src/__init__.py` | Makes `src` a Python package, so we can write `from src import stream`. | Python's import system |
+| `src/users.py` | Creates one user as a dictionary, in metres. | `run_step1.py`, the tests |
+| `src/stream.py` | Exit speed from the flow rate, and the stream's path. | `run_step1.py`, the tests |
+| `src/geometry.py` | Builds urinal profiles: a smooth curve through control points, the baseline bowl and the Cornucopia. | `run_step1.py`, the tests; later `ga.py` |
+| `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. | `run_step1.py`, the tests; later `ga.py` |
+| `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, the tests |
+| `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
+| `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
+| `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
+| `tests/test_simulator.py` | 7 simple checks with known answers. | you, before trusting results |
+| `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you |
+| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
+| `.gitignore` | Stops git storing caches, virtual environments and `outputs/`. | git |
+| `README.md` | Short project summary and how to run it. | readers of the repository |
+| `docs/PROJECT_GUIDE.md` | This guide. | you |
+
+---
+
+## 4. Function guide
+
+Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
+
+### `src/users.py`
+
+#### `make_user(inseam_height_cm, standing_distance_cm, flow_rate_l_per_min, aim_angle_deg)`
+- **Does:** stores one user in a dictionary. It adds the stream's start point
+  in metres: `exit_x_m` (distance from the wall) and `exit_z_m` (height).
+- **Inputs:** inseam height (cm), standing distance (cm), flow rate (L/min),
+  aim angle (degrees above horizontal, towards the wall; 180 = away from the wall).
+- **Output:** a dictionary.
+- **Why:** every later function needs the user's data in the same SI units.
+- **Physics/maths:** only a unit change, 1 cm = 0.01 m. The paper used inseam
+  height as the user height cases, so the stream starts at inseam height.
+- **Check by hand:** 86.6 cm and 40 cm give `exit_z_m = 0.866` and `exit_x_m = 0.40`.
+
+### `src/stream.py`
+
+#### `exit_speed_m_per_s(flow_rate_l_per_min, outlet_diameter_mm)`
+- **Does:** works out how fast the stream leaves the body.
+- **Inputs:** flow rate (L/min), outlet diameter (mm).
+- **Output:** speed (m/s).
+- **Why:** the speed decides how far the stream travels before it falls.
+- **Physics/maths:** volume flow = speed × area, so speed = flow / area.
+  Area of a circle = π × radius².
+- **Check by hand:** 0.7 L/min, 5 mm outlet.
+  - Flow = 0.7 / 1000 / 60 = 1.1667 × 10⁻⁵ m³/s.
+  - Radius = 0.0025 m, so area = π × 0.0025² = 1.9635 × 10⁻⁵ m².
+  - Speed = 1.1667 × 10⁻⁵ / 1.9635 × 10⁻⁵ = **0.594 m/s**.
+
+#### `stream_trajectory(user, outlet_diameter_mm)`
+- **Does:** lists points along the stream every 0.0005 s, until just below
+  the floor.
+- **Inputs:** a user dictionary; outlet diameter (mm).
+- **Outputs:** two numpy arrays, `x_m` and `z_m` (metres).
+- **Why:** the simulator needs the stream as a chain of short straight pieces.
+- **Physics/maths:** projectile motion with no air resistance:
+  - `x = x0 − v·cos(aim)·t` (minus because moving towards the wall makes x smaller)
+  - `z = z0 + v·sin(aim)·t − ½·g·t²`
+
+  With aim = 0 this is the paper's parabola `drop = k·r²` with `k = g / (2v²)`.
+- **Check by hand:** user at 0.40 m and 0.866 m, speed 0.594 m/s, aim 0.
+  At t = 0.1 s:
+  - x = 0.40 − 0.594 × 0.1 = **0.3406 m**
+  - z = 0.866 − 0.5 × 9.81 × 0.01 = **0.8170 m**
+
+  For the same speed, k = 9.81 / (2 × 0.594²) = **13.9 per metre**.
+
+### `src/geometry.py`
+
+#### `control_points(control_offsets_m, lip_height_m, top_height_m)`
+- **Does:** places the control points before smoothing. The N offsets sit at
+  evenly spaced heights, starting at the lip. One extra point is placed on the
+  wall at the top.
+- **Inputs:** list of N offsets from the wall (m), lip height (m), top height (m).
+- **Outputs:** arrays `x_m`, `z_m` with N + 1 points (m).
+- **Why:** this is how a short list of numbers (the future GA chromosome)
+  becomes a shape.
+- **Maths:** height step = (top − lip) / N; point i is at height lip + i × step.
+- **Check by hand:** offsets [0.3, 0.2, 0.1], lip 0.4, top 1.0. Step = 0.6 / 3 = 0.2.
+  Points: (0.3, 0.4), (0.2, 0.6), (0.1, 0.8), (0.0, 1.0).
+
+#### `build_profile(control_offsets_m, lip_height_m, top_height_m)`
+- **Does:** draws a smooth curve through the control points and samples it at
+  200 heights.
+- **Inputs:** same as `control_points`.
+- **Outputs:** arrays `x_m`, `z_m` with 200 points (m). Point 0 is the lip;
+  the last point is on the wall.
+- **Why:** a smooth curve has no corners, so the measured impact angle is the
+  true angle of the surface.
+- **Maths:** a cubic spline is a chain of cubic curves. It passes through
+  every point, and its slope and curvature change smoothly at each joint. We
+  fit "distance from wall as a function of height". Any value below 0 is set
+  to 0, so the surface never goes behind the wall.
+- **Check by hand:** for the points above (a straight line), the spline is that
+  straight line. At height 0.5 m it gives **0.25 m**, halfway between 0.3 and 0.2.
+
+#### `baseline_bowl_offsets()`
+- **Does:** gives the 6 control offsets, lip height and top height of a simple
+  "commercial" bowl.
+- **Inputs:** none (reads the `BASELINE_*` values in `config.py`).
+- **Outputs:** list of 6 offsets (m), lip height 0.43 m, top height 1.03 m.
+- **Why:** a baseline to compare against; it acts like an ordinary bowl.
+- **Maths:** a quarter ellipse. With parameter t: `up fraction = 1 − cos t` and
+  `offset = depth × (1 − sin t)`. It is flat at the lip (t = 0) and vertical at
+  the wall (t = 90 degrees).
+- **Check by hand:** point 1 (depth 0.35 m, bowl height 0.6 m, 6 points).
+  - Up fraction = 1/6, so cos t = 5/6 = 0.8333.
+  - sin t = √(1 − 0.6944) = 0.5528.
+  - Offset = 0.35 × (1 − 0.5528) = **0.1565 m**.
+
+#### `cornucopia_profile()`
+- **Does:** traces the paper's Cornucopia wall, so that every horizontal
+  stream from the design point meets it at 30 degrees.
+- **Inputs:** none (reads `CORNUCOPIA_*` and `STANDING_DISTANCE_CM` from `config.py`).
+- **Outputs:** arrays `x_m`, `z_m` (701 points, m), from the lip to the wall.
+- **Why:** it is the paper's answer to the problem, so the simulator must
+  reproduce its 30 degrees. That is our validation.
+- **Physics/maths:**
+  - Put the origin at the design source point, with r horizontal and z measured
+    downwards.
+  - Through a point (r, z) passes the parabola with k = z / r². Its slope is
+    2z/r, so the stream direction is atan(2z/r).
+  - The wall direction must be 30 degrees away from this: atan(2z/r) − 30 degrees.
+  - We use **minus** so the wall is shallower than the stream. The stream then
+    arrives from above, from the open side. With plus, it would arrive from
+    underneath, through the solid.
+  - **Euler steps:** move r by 0.5 mm and z by slope × 0.5 mm, then repeat until
+    the curve reaches the wall.
+- **Check by hand:** the first step from r = 0.05 m, z = 0.06 m.
+  - 2z/r = 2.4, and atan(2.4) = 67.38 degrees.
+  - 67.38 − 30 = 37.38 degrees, and tan(37.38) = 0.7640.
+  - New z = 0.06 + 0.7640 × 0.0005 = **0.060382 m**, at r = 0.0505 m.
+
+### `src/simulator.py`
+
+#### `make_surface(x1_m, z1_m, x2_m, z2_m, kind)`
+- **Does:** stores one straight surface (two end points plus a label).
+- **Output:** a dictionary.
+- **Why:** every surface the stream can hit is handled the same way.
+- **Check by hand:** `make_surface(0, 0, 0, 2, "urinal")` is a 2 m vertical
+  line on the wall.
+
+#### `build_surfaces(profile_x_m, profile_z_m)`
+- **Does:** turns a profile into the list of surfaces:
+  - one surface per profile piece ("urinal", which means caught);
+  - the front face from the lip to the floor (missed);
+  - the wall below and above where the profile ends (missed);
+  - the floor (missed).
+- **Output:** list of surface dictionaries.
+- **Why:** it closes the scene, so every stream must hit something.
+- **Maths:** the wall below stops at the lower of the lip and the profile's
+  end. This means it never lies on top of the profile itself.
+- **Check by hand:** a profile of 200 points gives 199 urinal pieces + 4 others = 203 surfaces.
+
+#### `segment_intersection(ax_m, az_m, bx_m, bz_m, surface)`
+- **Does:** checks whether the stream piece A→B crosses a surface C→D.
+- **Output:** s, the fraction along A→B where they cross (0 to 1), or `None`.
+- **Why:** this is how we find the hit point.
+- **Maths:**
+  - Write the stream piece as `A + s·r` and the surface as `C + u·d`.
+  - Setting them equal and solving gives
+    `s = (q × d) / (r × d)` and `u = (q × r) / (r × d)`, where `q = C − A` and
+    `×` is the 2D cross product `a_x·b_z − a_z·b_x`.
+  - They cross only if both s and u are between 0 and 1.
+- **Check by hand:** A = (1, 1), B = (−1, 1), surface (0, 0) to (0, 2).
+  - r = (−2, 0), d = (0, 2), q = (−1, −1).
+  - r × d = (−2)(2) − (0)(0) = −4.
+  - q × d = (−1)(2) − (−1)(0) = −2, so s = −2 / −4 = **0.5**.
+  - q × r = (−1)(0) − (−1)(−2) = −2, so u = **0.5**.
+  - They meet at (0, 1).
+
+#### `impinging_angle_deg(stream_dx_m, stream_dz_m, surface)`
+- **Does:** gives the angle between the stream and the surface.
+- **Output:** degrees, from 0 (sliding along the surface) to 90 (head-on).
+- **Why:** this is the number the paper's 30 degree rule is about.
+- **Maths:**
+  - cos(angle) = |a·b| / (|a| |b|), using the dot product of the two directions.
+  - The absolute value gives the angle between two lines (0 to 90), not
+    between two arrows.
+- **Check by hand:**
+  - Stream (−1, −1) on a vertical wall (0, 1): dot = −1, lengths √2 and 1.
+    cos = 0.7071, so the angle is **45 degrees**.
+  - A horizontal stream (−1, 0) on the same wall: dot = 0, so the angle is **90 degrees**.
+
+#### `simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)`
+- **Does:** walks along the stream piece by piece, and stops at the first
+  surface crossed.
+- **Output:** a dictionary with:
+  - `result` ("caught" or "missed");
+  - `angle_deg` (only if caught);
+  - `splash_free` (angle ≤ 30);
+  - `hit_surface`;
+  - `hit_x_m` and `hit_z_m`;
+  - `hit_index` (the last stream point before the hit, used for plotting).
+- **Why:** this is the core of the project. It scores a shape for one user.
+- **Maths:** if one piece crosses two surfaces (near a corner), the smaller s
+  wins, because the stream reaches it first.
+- **Check by hand:** test `test_flat_wall_head_on_gives_about_90_degrees`. A
+  very fast horizontal stream on a flat wall gives just under 90 degrees.
+
+### `src/splash_model.py`
+
+#### `relative_splash(angle_deg)`
+- **Does:** gives splash relative to a head-on hit, Q*/Q*90. It is a
+  **PLACEHOLDER** curve, to be replaced by the paper's Eq. 7.
+- **Input:** impact angle (degrees). **Output:** a number from 0 to 1.
+- **Why:** turns "how steep" into "how much splash", ready for the GA's score.
+- **Maths:** `sin(angle)^p`, with p chosen so the value at 30 degrees is 0.05:
+  p = ln 0.05 / ln 0.5 = **4.32**. The value at 90 degrees is always 1.
+- **Check by hand:** at 60 degrees, sin = 0.8660, and 0.8660^4.32 = **0.537**.
+  At 45 degrees it gives **0.224**.
+
+### `run_step1.py`
+
+#### `warn_about_placeholders()`
+- **Does:** prints every value in `config.TODO_VALUES`, plus a note that the
+  splash model is a placeholder.
+- **Why:** so no one mistakes placeholder results for final results.
+- **Check:** the first lines of the script's output list 7 values.
+
+#### `run_all_users(profile_x_m, profile_z_m, outlet_diameter_mm)`
+- **Does:** runs 3 heights × 3 flow rates on one profile and one outlet size.
+- **Outputs:** `rows` (one dictionary per user, for the pandas table) and
+  `streams` (points plus result, for the plot).
+- **Why:** the same 9 users are run on every urinal, so the comparison is fair.
+- **Maths:** also reports k = g / (2v²), the paper's parabola constant.
+- **Check:** 9 rows per table. For 5 mm and 0.7 L/min, speed is 0.59 and k is 13.9.
+
+#### `plot_streams(axes, profile_x_m, profile_z_m, streams, title)`
+- **Does:** draws one urinal and its 9 streams, each stopping where it lands.
+  - Green solid line and circle: caught at 30 degrees or less.
+  - Red dashed line and circle: caught above 30 degrees.
+  - Grey dotted line and cross: missed.
+- **Why:** to see at a glance where streams land. The line style repeats the
+  colour, so the plot can be read without colour too.
+
+#### `main()`
+- **Does:** builds both profiles. For each outlet size, it prints two tables
+  and draws a row of two panels. It then saves `outputs/step1_compare.png`.
+
+### `tests/test_simulator.py`
+
+Each test is a plain function using `assert`. Running the file calls each one
+and prints PASS or FAIL.
+
+| Test | What it checks | Known answer |
+|---|---|---|
+| `test_exit_speed_matches_hand_calculation` | speed = flow / area | 1e-5 / (π × 0.001²) |
+| `test_flat_wall_head_on_gives_about_90_degrees` | fast stream on a flat wall | > 85 degrees |
+| `test_45_degree_slope_gives_about_45_degrees` | fast stream on a 45 degree slope | 45 ± 2 degrees |
+| `test_stream_aimed_away_misses` | aimed away from the wall | missed, lands on floor |
+| `test_stream_below_lip_misses` | starts below the lip | missed |
+| `test_cornucopia_hit_at_30_degrees_from_design_point` | 2 speeds from the design point | 30 ± 2 degrees |
+| `test_placeholder_splash_model_anchor_points` | splash curve ends | 1 at 90 degrees, 0.05 at 30 degrees |
+
+`src/ga.py` and `src/surrogate.py` have no functions yet.
+
+---
+
+## 5. Assumptions and TODO values
+
+### Values from the paper (sourced)
+
+| Value | Used for | Source |
+|---|---|---|
+| Critical angle 30 degrees | caught "splash-free" if angle ≤ 30 | paper |
+| Inseam heights 79.6 / 86.6 / 93.3 cm | stream start heights (5th / 50th / 95th percentile) | paper; the paper used inseam height as the user height cases |
+| Flow rates 0.4 / 0.7 / 1.9 L/min | stream speed | paper |
+| Lip height range 140 to 430 mm | limit for urinal lips | paper (430 mm is the accessibility limit) |
+| Stream leaves horizontally (aim 0) | stream direction | paper's model z = k r² |
+| Splash about 0.05 at 30 degrees | placeholder splash curve | paper: "reduced by about 95%" at 30 degrees |
+| Cornucopia design height = 86.6 cm | Cornucopia source point | paper's median height; using it as the single design point is our choice |
+
+### Values NOT sourced yet (TODO placeholders)
+
+| Value | Placeholder | Why this number | Source |
+|---|---|---|---|
+| `URETHRA_OUTLET_DIAMETERS_MM` | [3, 5, 7] | a range to test sensitivity, chosen by the student | not sourced yet (the paper's nozzle is in its Supplementary S2) |
+| `STANDING_DISTANCE_CM` | 40 | only so the code runs | not sourced yet (the paper does not state it) |
+| `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
+| `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
+| `BASELINE_BOWL_HEIGHT_MM` | 600 | only so the code runs | not sourced yet |
+| `CORNUCOPIA_START_DISTANCE_CM` | 5 | gives a curve that fits within 40 cm | not sourced yet (the paper does not state it) |
+| `CORNUCOPIA_START_DROP_CM` | 6 | same reason | not sourced yet |
+| `splash_model.relative_splash` | sin^4.32 curve | matches 1 at 90 degrees and 0.05 at 30 degrees only | to be replaced by the paper's Eq. 7 |
+
+### Modelling assumptions
+
+- **2D side view only.** Sideways aim is ignored. The paper also works with a
+  2D projection.
+- **No air resistance; the stream stays one piece.** In reality it breaks into
+  drops (the paper mentions drops of 4.4 to 7.2 mm).
+- **Exit speed = flow / outlet area.** This assumes a round outlet with even
+  speed across it.
+- **The stream starts horizontally at inseam height.** This follows the paper.
+- **Cornucopia sign: minus 30 degrees.** The paper writes ±. We chose minus so
+  the stream reaches the open side. Still to confirm.
+- **Smooth profile = cubic spline of distance as a function of height.** This
+  cannot describe a shape that folds back over itself. The Cornucopia is
+  traced directly instead.
+- **Numerical settings:** time step 0.0005 s, Euler step 0.5 mm, 200 profile
+  samples. These are small enough that answers change very little if they are
+  made smaller.
+
+---
+
+## 6. How to run and check everything
+
+From the project folder:
+
+```
+pip install -r requirements.txt
+python -m tests.test_simulator
+python run_step1.py
+```
+
+**Correct test output:** seven `PASS` lines, then `7 of 7 tests passed`. Any
+`FAIL` means something is broken; the script then exits with code 1.
+
+**Correct `run_step1.py` output:**
+1. A warning listing 7 placeholder values and the placeholder splash model.
+2. Six tables (bowl and Cornucopia, for 3, 5 and 7 mm), each with 9 rows.
+3. Bowl tables: every caught angle well above 30 (about 59 to 89 degrees).
+4. Cornucopia tables: rows for the 50th percentile that are caught show 30.0.
+5. `Saved plot to outputs\step1_compare.png`.
+
+In the plot, the left column (bowl) has only red and grey streams. The right
+column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
+
+---
+
+## 7. Likely viva questions
+
+### Big picture
+- **Q: What is the project trying to do?**
+  A: Find urinal shapes that meet the stream at 30 degrees or less, so there
+  is very little splash. A simulator scores a shape; later a GA searches for
+  shapes and an ML model speeds this up.
+- **Q: Why 30 degrees?**
+  A: The paper measured that splash nearly stops at or below 30 degrees.
+- **Q: Why 2D?**
+  A: The stream mostly moves in one vertical plane, and the paper also uses a
+  2D projection. It keeps the problem simple and fast enough for a GA.
+
+### Users and stream
+- **Q: Why inseam height?**
+  A: The paper used inseam height as the user height cases. The stream starts
+  at about crotch height.
+- **Q: How do you get the speed?**
+  A: Speed = volume flow ÷ outlet area. For example, 0.7 L/min through 5 mm
+  gives 0.594 m/s.
+- **Q: How does your stream relate to the paper's z = k r²?**
+  A: A horizontal projectile drops ½ g t², and t = r / v. So the drop is
+  (g / 2v²) r², which means k = g / (2v²).
+- **Q: What does the simulation ignore?**
+  A: Air drag, the stream breaking into drops, and sideways aim.
+
+### Geometry
+- **Q: Why control points?**
+  A: A short list of numbers fully describes a shape. That list is the GA's
+  chromosome.
+- **Q: Why a spline?**
+  A: Straight segments make corners, and the angle at a corner is not
+  meaningful. A spline is smooth and still passes through every control point.
+- **Q: How is the Cornucopia built?**
+  A: At every point, we work out which parabola passes through it (k = z/r²)
+  and that parabola's direction (atan 2z/r). We then point the wall 30
+  degrees shallower, and take a small Euler step. Repeating this traces the
+  wall.
+- **Q: Why minus 30 rather than plus?**
+  A: With minus, the wall is shallower than the stream, so the stream lands on
+  it from the open side. With plus, the stream would have to come through the
+  solid. The paper writes ± and we still need to confirm its choice.
+- **Q: What is an Euler step and what is its error?**
+  A: Follow the current slope for a short distance. The error shrinks as the
+  step gets smaller. With 0.5 mm steps, the angle error is under 0.01 degrees.
+
+### Simulator
+- **Q: How do you find the hit?**
+  A: The stream is a chain of short straight pieces. For each piece, in order,
+  we solve the line-crossing equations against every surface. The first
+  crossing wins.
+- **Q: How is the angle measured?**
+  A: From the dot product of the stream direction and the surface direction.
+  We take the absolute value, so the answer is between 0 and 90.
+- **Q: What counts as a miss?**
+  A: Hitting the front face, the floor, or the wall above or below the urinal.
+
+### Results
+- **Q: What did Step 1 show?**
+  A: The bowl is always hit at about 59 to 89 degrees, so it always splashes.
+  The Cornucopia gives 30.0 degrees for its design height, so the simulator
+  reproduces the paper's design rule.
+- **Q: Why do some Cornucopia rows say 30.0 but "not splash-free"?**
+  A: The true value is about 30.006 degrees, a tiny Euler-step error, just over
+  the 30 degree limit. A small tolerance or a smaller step would fix it.
+- **Q: How sensitive are the results?**
+  A: Very sensitive to the outlet diameter. Going from 3 to 7 mm changes k by
+  about 30 times, and changes which streams are caught. That is why this value
+  must be sourced.
+- **Q: Why does the 5th percentile user miss the Cornucopia?**
+  A: Their stream starts below the placeholder lip, so it cannot get in. This
+  is caused by our placeholder start point, not by the paper's design.
+
+### Testing and honesty
+- **Q: How do you know the simulator is right?**
+  A: Tests with known answers: 90 degrees on a flat wall, 45 degrees on a 45
+  degree slope, misses when aimed away, 30 degrees on the Cornucopia, and an
+  exit speed checked by hand.
+- **Q: Which numbers are not yet sourced?**
+  A: Outlet diameter, standing distance, bowl size, Cornucopia start point and
+  the splash curve. They are marked TODO in `config.py` and printed on every run.
+
+### Later steps
+- **Q: What will the GA optimise?**
+  A: The control offsets. The aim is that all users' streams are caught, at
+  angles of 30 degrees or less (low relative splash).
+- **Q: Why an ML surrogate?**
+  A: The GA runs the simulator thousands of times. A trained model can predict
+  the result much faster, and the real simulator then checks the best designs.

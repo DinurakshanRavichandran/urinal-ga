@@ -37,14 +37,14 @@ def exit_speed_m_per_s(flow_rate_l_per_min, outlet_diameter_mm):
     return speed_m_per_s
 
 
-def stream_trajectory(user, outlet_diameter_mm=config.URETHRA_OUTLET_DIAMETER_MM):
+def stream_trajectory(user, outlet_diameter_mm):
     """
     Points along the stream, from the body until just below the floor.
 
     Inputs:
         user               - a user dictionary from users.make_user().
-        outlet_diameter_mm - diameter of the stream at the outlet, in mm.
-                             Defaults to the value in config.py.
+        outlet_diameter_mm - diameter of the stream at the outlet, in mm
+                             (one of config.URETHRA_OUTLET_DIAMETERS_MM).
 
     Outputs:
         x_m - numpy array of horizontal distances from the wall, in metres.

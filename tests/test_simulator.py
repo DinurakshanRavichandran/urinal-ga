@@ -64,7 +64,7 @@ def test_stream_aimed_away_misses():
     profile_x_m, profile_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
 
     user = users.make_user(86.6, 40.0, 0.7, 180.0)
-    stream_x_m, stream_z_m = stream.stream_trajectory(user)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=5.0)
 
     result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
     assert result["result"] == "missed"

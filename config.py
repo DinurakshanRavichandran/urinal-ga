@@ -57,15 +57,17 @@ FLOW_RATES_L_PER_MIN = [0.4, 0.7, 1.9]
 # the urethra horizontally, so the angle is 0.
 AIM_ANGLE_DEG = 0.0
 
-# ASSUMPTION (not a number): the stream leaves the body at a height equal
-# to the user's inseam height. This is how this project uses the paper's
-# inseam heights. TODO: check this against the paper's methods section.
+# Paper used inseam height as the user height cases (Thurairajah et al. 2025).
+# So the stream leaves the body at a height equal to the inseam height.
 
-# Diameter of the stream where it leaves the body (the outlet), in millimetres.
-# It is used to turn the flow rate into an exit speed:
+# Diameters of the stream where it leaves the body (the outlet), in millimetres.
+# Each is used to turn the flow rate into an exit speed:
 #   speed = flow rate / outlet area.
-# [TODO] PLACEHOLDER - NOT a sourced value. Find a sourced value.
-URETHRA_OUTLET_DIAMETER_MM = 5.0
+# Results are run for every value in the list, to show how sensitive they are.
+# [TODO] PLACEHOLDERS - NOT sourced values. The paper's nozzle is an
+# anatomically accurate urethra (its ref. 22, Supplementary S2) but no
+# diameter is given in the main text. Find a sourced value or range.
+URETHRA_OUTLET_DIAMETERS_MM = [3.0, 5.0, 7.0]
 
 # Horizontal distance from the stream's exit point to the wall, in centimetres.
 # [TODO] PLACEHOLDER - NOT a sourced value. Find a sourced value
@@ -138,7 +140,7 @@ MINUTES_TO_S = 60.0
 # ---------------------------------------------------------------------------
 
 TODO_VALUES = [
-    "URETHRA_OUTLET_DIAMETER_MM",
+    "URETHRA_OUTLET_DIAMETERS_MM",
     "STANDING_DISTANCE_CM",
     "BASELINE_LIP_HEIGHT_MM",
     "BASELINE_BOWL_DEPTH_MM",

@@ -16,3 +16,7 @@ outputs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Claude Code: the shared project settings (.claude/settings.json) are
+# tracked; personal local settings are not
+.claude/settings.local.json

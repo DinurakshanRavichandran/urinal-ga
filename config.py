@@ -98,6 +98,72 @@ URETHRA_OUTLET_DIAMETERS_MM = [3.0, 5.0, 7.0]
 STANDING_DISTANCE_CM = 40.0
 
 # ---------------------------------------------------------------------------
+# Simulated crowd of users (Step 2, src/population.py)
+# ---------------------------------------------------------------------------
+# Each user in the crowd gets random values drawn from the distributions below.
+
+# Inseam height: normal distribution, in centimetres.
+# Mean: [PAPER] the 50th percentile, 86.6 cm.
+# Standard deviation: fitted to the paper's 5th and 95th percentiles. In a
+# normal distribution the 5th and 95th percentiles sit 1.645 standard
+# deviations below and above the mean, so they are 2 * 1.645 apart:
+#   sd = (93.3 - 79.6) / (2 * 1.645) = 13.7 / 3.29 = 4.16 cm
+# [CHOICE] assuming a normal shape is our choice. The paper's percentiles are
+# not exactly symmetric (79.6 and 93.3 have midpoint 86.45, not 86.6), so the
+# normal shape is a close, not perfect, fit.
+NORMAL_Z_AT_95TH_PERCENTILE = 1.645
+INSEAM_HEIGHT_MEAN_CM = INSEAM_HEIGHT_50TH_CM
+INSEAM_HEIGHT_SD_CM = ((INSEAM_HEIGHT_95TH_CM - INSEAM_HEIGHT_5TH_CM)
+                       / (2.0 * NORMAL_Z_AT_95TH_PERCENTILE))
+
+# Standing distance: uniform between these two values, in centimetres.
+# [TODO] PLACEHOLDER - NOT a sourced range. Only spread around the
+# STANDING_DISTANCE_CM placeholder (40 cm) so the code can run.
+STANDING_DISTANCE_RANGE_CM = (30.0, 50.0)
+
+# Peak flow rate: uniform between these two values, in litres per minute.
+# [TODO] PLACEHOLDER distribution. The two ends are the paper's lowest and
+# highest tested flow rates (0.4 and 1.9 L/min), but a uniform spread between
+# them is NOT sourced. Replace with a sourced flow-rate distribution.
+PEAK_FLOW_RANGE_L_PER_MIN = (0.4, 1.9)
+
+# Outlet diameter: uniform between these two values, in millimetres.
+# [CHOICE] the smallest and largest of our sensitivity cases (3 and 7 mm),
+# inside the sourced range OUTLET_DIAMETER_RANGE_MM (Wheeler et al. 2012).
+POPULATION_OUTLET_DIAMETER_RANGE_MM = (3.0, 7.0)
+
+# Aim error: normal distribution with mean 0, in degrees. It is added to
+# AIM_ANGLE_DEG; a positive error points the stream upwards.
+# [TODO] PLACEHOLDER - NOT a sourced value. Find a source for how much users'
+# aim varies in the vertical plane.
+AIM_ERROR_SD_DEG = 5.0
+
+# Number of users in the crowd, and the seed of the random number generator.
+# [NUMERICAL] The SAME seed is used for every design, so every design is
+# judged by exactly the same crowd (see src/population.py).
+POPULATION_SIZE = 1000
+POPULATION_SEED = 42
+
+# ---------------------------------------------------------------------------
+# Flow over time: the "dribble" (Step 2, src/evaluate.py)
+# ---------------------------------------------------------------------------
+# A void does not keep its peak flow: it rises, holds, then falls off to a
+# weak dribble. We split each void into a few slices. Each slice is one
+# simulated stream at a fraction of the user's peak flow, and carries a share
+# of the void's volume.
+
+# Flow of each slice, as a fraction of the user's peak flow rate.
+# [TODO] PLACEHOLDER - NOT sourced. Replace with a sourced flow-time curve
+# (e.g. from uroflowmetry studies).
+DRIBBLE_FLOW_FRACTIONS = [1.0, 0.75, 0.5, 0.25, 0.1]
+
+# Share of the void's volume carried by each slice. Must add up to 1.
+# [TODO] PLACEHOLDER - NOT sourced. Equal shares are used only because they
+# assume nothing about how long each slice lasts. (If every slice lasted the
+# same time, the faster slices would carry more of the volume.)
+DRIBBLE_VOLUME_SHARES = [0.2, 0.2, 0.2, 0.2, 0.2]
+
+# ---------------------------------------------------------------------------
 # Urinal geometry
 # ---------------------------------------------------------------------------
 
@@ -194,6 +260,11 @@ MINUTES_TO_S = 60.0
 
 TODO_VALUES = [
     "STANDING_DISTANCE_CM",
+    "STANDING_DISTANCE_RANGE_CM",
+    "PEAK_FLOW_RANGE_L_PER_MIN",
+    "AIM_ERROR_SD_DEG",
+    "DRIBBLE_FLOW_FRACTIONS",
+    "DRIBBLE_VOLUME_SHARES",
     "BASELINE_LIP_HEIGHT_MM",
     "BASELINE_BOWL_DEPTH_MM",
     "BASELINE_BOWL_HEIGHT_MM",

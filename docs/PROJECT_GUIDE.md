@@ -188,6 +188,29 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   point and angle. A new test compares it with a brute-force search.
 - **Uncertain:** nothing new. The answers are unchanged; only the speed is.
 
+### Step 2b: A simulated crowd of users (2026-12-23)
+
+- **What we did:** we added `src/population.py`. `make_population()` draws a
+  crowd of random users. Each user gets:
+  - an inseam height (normal: mean 86.6 cm, standard deviation 4.16 cm);
+  - a standing distance (uniform, 30 to 50 cm, placeholder);
+  - a peak flow rate (uniform, 0.4 to 1.9 L/min, placeholder);
+  - an outlet diameter (uniform, 3 to 7 mm);
+  - an aim error (normal: mean 0, standard deviation 5 degrees, placeholder).
+
+  We also added the "dribble" settings to `config.py` (used in Step 2c), and
+  a new test file, `tests/test_step2.py`.
+- **Why:** a urinal must work for many different people, not just three test
+  heights. A fixed random seed means every design meets exactly the same
+  crowd, so the comparison between designs is fair and repeatable.
+- **Output:** with seed 42 and 1000 users, the crowd's inseam heights have a
+  mean of 86.5 cm and a standard deviation of 4.22 cm (target 86.6 and 4.16).
+  They range from 73.8 to 98.7 cm.
+- **Uncertain:** the standing distance range, the flow distribution, the aim
+  error and the dribble slices are all placeholders. The normal shape for
+  inseam height is our choice. The paper's percentiles are not perfectly
+  symmetric: the midpoint of 79.6 and 93.3 is 86.45, not 86.6.
+
 ---
 
 ## 3. File guide
@@ -198,6 +221,7 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/__init__.py` | Makes `src` a Python package, so we can write `from src import stream`. | Python's import system |
 | `src/users.py` | Creates one user as a dictionary, in metres. | `run_step1.py`, the tests |
 | `src/stream.py` | Exit speed from the flow rate, and the stream's path. | `run_step1.py`, the tests |
+| `src/population.py` | Draws a random crowd of users from the distributions in `config.py`, with a fixed seed. | `run_step2.py`, the tests |
 | `src/geometry.py` | Builds urinal profiles: a smooth curve through control points, the baseline bowl and the Cornucopia. | `run_step1.py`, the tests; later `ga.py` |
 | `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. | `run_step1.py`, the tests; later `ga.py` |
 | `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, the tests |
@@ -205,6 +229,7 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
+| `tests/test_step2.py` | Checks for the crowd: same seed gives the same crowd, values follow `config.py`, the dribble shares add up to 1. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -262,6 +287,31 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - z = 0.866 − 0.5 × 9.81 × 0.01 = **0.8170 m**
 
   For the same speed, k = 9.81 / (2 × 0.594²) = **13.9 per metre**.
+
+### `src/population.py`
+
+#### `make_population(number_of_users, seed)`
+- **Does:** makes a list of random users. Each is a `make_user` dictionary,
+  with the **peak** flow rate in `flow_rate_l_per_min`, plus
+  `outlet_diameter_mm` and `aim_error_deg`.
+- **Inputs:** how many users; a seed (a whole number).
+- **Output:** a list of user dictionaries.
+- **Why:** one shape must suit a whole crowd. The seed makes the crowd the
+  same every time, so two designs are always judged by the same people. A
+  better score then comes from a better shape, not an easier crowd.
+- **Maths:**
+  - Inseam height ~ Normal(86.6, 4.16) cm. In a normal distribution the 5th
+    and 95th percentiles are 1.645 standard deviations either side of the
+    mean, so sd = (93.3 − 79.6) / (2 × 1.645) = 13.7 / 3.29 = **4.16 cm**.
+  - Standing distance, peak flow and outlet diameter: uniform between the two
+    ends of their ranges in `config.py`.
+  - Aim angle = 0 + aim error, where aim error ~ Normal(0, 5) degrees.
+    Positive means upwards.
+  - The values are drawn in the same order for every user, so the same seed
+    always gives the same numbers.
+- **Check by hand:** a normal distribution with mean 86.6 and sd 4.16 should
+  put about 90% of users between 79.8 and 93.4 cm (86.6 ± 1.645 × 4.16). With 1000
+  users the sample mean is 86.5 cm and the sample sd 4.22 cm.
 
 ### `src/geometry.py`
 
@@ -484,6 +534,17 @@ and prints PASS or FAIL.
 | `test_fast_first_crossing_matches_brute_force` | fast hit search on 5 users × 2 urinals | exactly the same as checking every pair |
 | `test_outlet_sensitivity_cases_inside_sourced_range` | each of [3, 5, 7] mm | inside 2 to 10.5 mm |
 
+### `tests/test_step2.py`
+
+| Test | What it checks | Known answer |
+|---|---|---|
+| `test_same_seed_gives_same_crowd` | two crowds with seed 7 | identical, user by user |
+| `test_different_seed_gives_different_crowd` | seeds 7 and 8 | first user differs |
+| `test_crowd_values_follow_config` | 1000 users with the project seed | every value inside its range; inseam mean and sd within 0.5 cm of 86.6 and 4.16 |
+| `test_inseam_spread_matches_hand_calculation` | the sd in `config.py` | (93.3 − 79.6) / 3.29 = 4.164 |
+| `test_population_outlet_range_inside_sourced_range` | 3 to 7 mm | inside 2 to 10.5 mm |
+| `test_dribble_settings_are_consistent` | dribble lists | same length; shares add up to 1 |
+
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
 ---
@@ -509,12 +570,20 @@ and prints PASS or FAIL.
 | `OUTLET_DIAMETER_RANGE_MM` = (2.0, 10.5) | the physiological range of outlet sizes | Wheeler et al. 2012, PLoS ONE, doi 10.1371/journal.pone.0047133: orifice circumferences 6 to 33 mm, ÷ π |
 | `URETHRA_OUTLET_DIAMETERS_MM` = [3, 5, 7] | sensitivity cases, run one at a time | our choice, inside the sourced range (checked by a test) |
 | `SPLASH_FREE_TOLERANCE_DEG` = 0.1 | labelling hits splash-free in tables and plots only | numerical: covers the Euler step error (about 0.01 degrees) with a margin |
+| `INSEAM_HEIGHT_MEAN_CM` = 86.6, `INSEAM_HEIGHT_SD_CM` = 4.16 | the crowd's inseam heights | paper's percentiles; the normal shape is our choice; sd = (93.3 − 79.6) / (2 × 1.645) |
+| `POPULATION_OUTLET_DIAMETER_RANGE_MM` = (3.0, 7.0) | the crowd's outlet diameters (uniform) | our choice: the ends of our sensitivity cases, inside the Wheeler et al. 2012 range (checked by a test) |
+| `POPULATION_SIZE` = 1000, `POPULATION_SEED` = 42 | size of the crowd, and its fixed seed | numerical choice; any fixed seed works, it only has to be the same for every design |
 
 ### Values NOT sourced yet (TODO placeholders)
 
 | Value | Placeholder | Why this number | Source |
 |---|---|---|---|
 | `STANDING_DISTANCE_CM` | 40 | only so the code runs | not sourced yet (the paper does not state it) |
+| `STANDING_DISTANCE_RANGE_CM` | 30 to 50 (uniform) | a spread around the 40 cm placeholder | not sourced yet |
+| `PEAK_FLOW_RANGE_L_PER_MIN` | 0.4 to 1.9 (uniform) | the ends are the paper's tested flow rates; the uniform spread is not sourced | not sourced yet |
+| `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
+| `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |
+| `DRIBBLE_VOLUME_SHARES` | 0.2 each | equal shares assume nothing about how long each slice lasts | not sourced yet |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
 | `BASELINE_BOWL_HEIGHT_MM` | 600 | only so the code runs | not sourced yet |
@@ -555,6 +624,14 @@ python run_step1.py
 
 **Correct test output:** nine `PASS` lines, then `9 of 9 tests passed`. Any
 `FAIL` means something is broken; the script then exits with code 1.
+
+The Step 2 tests run the same way:
+
+```
+python -m tests.test_step2
+```
+
+**Correct output:** six `PASS` lines, then `6 of 6 tests passed`.
 
 **Correct `run_step1.py` output:**
 1. A warning listing 6 placeholder values and the placeholder splash model.

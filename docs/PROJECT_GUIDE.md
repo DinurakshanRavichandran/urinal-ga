@@ -172,6 +172,22 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   - The splash curve, which waits for the paper's Eq. 7.
   - The numerical step sizes, which have not yet been checked by halving them.
 
+### Step 2a: A faster simulator (2026-12-23)
+
+- **What we did:** we added `first_crossing()` to `src/simulator.py`. Before
+  checking a stream piece against a surface exactly, it checks whether a box
+  drawn around the piece overlaps a box drawn around the surface. If the boxes
+  do not overlap, the two cannot cross, so the exact check is skipped. numpy
+  does the box test for every pair at once.
+- **Why:** Step 2 runs 1000 users × 5 flow slices = 5000 streams per design.
+  The old simulator took about 0.11 s per stream on the bowl and 0.38 s on the
+  Cornucopia. That is about 9 and 32 minutes per design.
+- **Output:** about 3 ms per stream, roughly 100 times faster. On 576 test
+  streams (3 profiles, many heights, distances, flows, outlets and aims) the
+  new and old versions gave exactly the same result: the same surface, hit
+  point and angle. A new test compares it with a brute-force search.
+- **Uncertain:** nothing new. The answers are unchanged; only the speed is.
+
 ---
 
 ## 3. File guide
@@ -188,10 +204,11 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
-| `tests/test_simulator.py` | 7 simple checks with known answers. | you, before trusting results |
+| `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
-| `.gitignore` | Stops git storing caches, virtual environments and `outputs/`. | git |
+| `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
+| `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |
 | `docs/PROJECT_GUIDE.md` | This guide. | you |
 
@@ -363,9 +380,30 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
     cos = 0.7071, so the angle is **45 degrees**.
   - A horizontal stream (−1, 0) on the same wall: dot = 0, so the angle is **90 degrees**.
 
+#### `first_crossing(stream_x_m, stream_z_m, surfaces)`
+- **Does:** finds the first stream piece that crosses a surface, where along
+  the piece it crosses (s), and which surface.
+- **Outputs:** `best_index`, `best_s`, `best_surface` (all `None` if nothing is crossed).
+- **Why:** speed. Testing every piece against every surface is about half a
+  million exact tests per stream. Most pairs are far apart.
+- **Maths:**
+  - Box test: a piece and a surface can only cross if their boxes overlap in x
+    **and** in z. For boxes [a_min, a_max] and [b_min, b_max] that means
+    a_min ≤ b_max and a_max ≥ b_min.
+  - numpy builds a True/False table: one row per stream piece, one column per
+    surface. `np.nonzero` lists the True cells row by row, so in stream order.
+  - Only those pairs get the exact `segment_intersection` test. The first piece
+    with a crossing wins; on that piece, the smallest s wins. This is the same
+    rule as before, so the answer is the same.
+  - A tiny margin (10⁻⁹ m) is added to every box so rounding can never throw
+    away a pair that really touches.
+- **Check by hand:** a stream piece from (0.30, 0.80) to (0.29, 0.79) has the
+  box x 0.29 to 0.30, z 0.79 to 0.80. The floor's box is x 0 to 5, z 0 to 0.
+  0.79 ≤ 0 is false, so the floor is skipped for this piece.
+
 #### `simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)`
-- **Does:** walks along the stream piece by piece, and stops at the first
-  surface crossed.
+- **Does:** finds the first surface the stream crosses (using
+  `first_crossing`), then reports caught or missed.
 - **Output:** a dictionary with:
   - `result` ("caught" or "missed");
   - `angle_deg` (only if caught);
@@ -443,6 +481,7 @@ and prints PASS or FAIL.
 | `test_stream_below_lip_misses` | starts below the lip | missed |
 | `test_cornucopia_hit_at_30_degrees_from_design_point` | 2 speeds from the design point | 30 ± 2 degrees |
 | `test_placeholder_splash_model_anchor_points` | splash curve ends | 1 at 90 degrees, 0.05 at 30 degrees |
+| `test_fast_first_crossing_matches_brute_force` | fast hit search on 5 users × 2 urinals | exactly the same as checking every pair |
 | `test_outlet_sensitivity_cases_inside_sourced_range` | each of [3, 5, 7] mm | inside 2 to 10.5 mm |
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
@@ -514,7 +553,7 @@ python -m tests.test_simulator
 python run_step1.py
 ```
 
-**Correct test output:** eight `PASS` lines, then `8 of 8 tests passed`. Any
+**Correct test output:** nine `PASS` lines, then `9 of 9 tests passed`. Any
 `FAIL` means something is broken; the script then exits with code 1.
 
 **Correct `run_step1.py` output:**
@@ -587,6 +626,11 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   We take the absolute value, so the answer is between 0 and 90.
 - **Q: What counts as a miss?**
   A: Hitting the front face, the floor, or the wall above or below the urinal.
+- **Q: How did you make the simulator faster without changing its answers?**
+  A: A cheap box test skips pairs of pieces that are too far apart to cross.
+  Only the few remaining pairs get the exact test, using the same rule as
+  before. On 576 streams the old and new versions gave identical results, and
+  a test checks this against a brute-force search. It is about 100 times faster.
 
 ### Results
 - **Q: What did Step 1 show?**

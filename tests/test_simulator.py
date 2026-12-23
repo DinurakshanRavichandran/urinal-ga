@@ -110,6 +110,51 @@ def test_placeholder_splash_model_anchor_points():
     assert abs(splash_model.relative_splash(config.CRITICAL_ANGLE_DEG) - 0.05) < 1e-9
 
 
+def first_crossing_brute_force(stream_x_m, stream_z_m, surfaces):
+    """
+    The plain, slow way to find the first crossing: test every stream piece
+    against every surface, in order. Used only to check the fast version.
+
+    Inputs and outputs are the same as simulator.first_crossing().
+    """
+    for index in range(len(stream_x_m) - 1):
+        best_s = None
+        best_surface = None
+        for surface in surfaces:
+            s = simulator.segment_intersection(stream_x_m[index], stream_z_m[index],
+                                               stream_x_m[index + 1], stream_z_m[index + 1],
+                                               surface)
+            if s is not None:
+                if best_s is None or s < best_s:
+                    best_s = s
+                    best_surface = surface
+        if best_surface is not None:
+            return index, best_s, best_surface
+    return None, None, None
+
+
+def test_fast_first_crossing_matches_brute_force():
+    """The box-test shortcut must find exactly the same hit as checking every pair."""
+    control_offsets_m, lip_height_m, top_height_m = geometry.baseline_bowl_offsets()
+    bowl_x_m, bowl_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
+    cornucopia_x_m, cornucopia_z_m = geometry.cornucopia_profile()
+    profiles = [(bowl_x_m, bowl_z_m), (cornucopia_x_m, cornucopia_z_m)]
+
+    # A mix of users: caught, falling short, flying over, aimed away.
+    cases = [(86.6, 0.7, 0.0), (79.6, 0.4, 0.0), (93.3, 1.9, 0.0), (86.6, 0.7, 10.0),
+             (86.6, 0.7, 180.0)]
+    for profile in profiles:
+        surfaces = simulator.build_surfaces(profile[0], profile[1])
+        for case in cases:
+            user = users.make_user(case[0], config.STANDING_DISTANCE_CM, case[1], case[2])
+            stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=5.0)
+            fast = simulator.first_crossing(stream_x_m, stream_z_m, surfaces)
+            slow = first_crossing_brute_force(stream_x_m, stream_z_m, surfaces)
+            assert fast[0] == slow[0]
+            assert fast[1] == slow[1]
+            assert fast[2] is slow[2]
+
+
 def test_outlet_sensitivity_cases_inside_sourced_range():
     """Every outlet diameter we run must lie inside the sourced physiological range."""
     smallest_mm = config.OUTLET_DIAMETER_RANGE_MM[0]
@@ -129,6 +174,7 @@ if __name__ == "__main__":
         test_stream_below_lip_misses,
         test_cornucopia_hit_at_30_degrees_from_design_point,
         test_placeholder_splash_model_anchor_points,
+        test_fast_first_crossing_matches_brute_force,
         test_outlet_sensitivity_cases_inside_sourced_range,
     ]
     number_failed = 0

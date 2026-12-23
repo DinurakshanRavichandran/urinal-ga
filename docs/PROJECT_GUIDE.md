@@ -224,12 +224,13 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/population.py` | Draws a random crowd of users from the distributions in `config.py`, with a fixed seed. | `run_step2.py`, the tests |
 | `src/geometry.py` | Builds urinal profiles: a smooth curve through control points, the baseline bowl and the Cornucopia. | `run_step1.py`, the tests; later `ga.py` |
 | `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. | `run_step1.py`, the tests; later `ga.py` |
-| `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, the tests |
+| `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
+| `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
-| `tests/test_step2.py` | Checks for the crowd: same seed gives the same crowd, values follow `config.py`, the dribble shares add up to 1. | you, before trusting results |
+| `tests/test_step2.py` | 9 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -479,6 +480,32 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Check by hand:** at 60 degrees, sin = 0.8660, and 0.8660^4.32 = **0.537**.
   At 45 degrees it gives **0.224**.
 
+### `src/evaluate.py`
+
+#### `evaluate_design(profile_x_m, profile_z_m, population)`
+- **Does:** scores one urinal profile on a whole crowd.
+- **Inputs:** the profile (two arrays, m); a list of users from `make_population`.
+- **Output:** a dictionary with `splash_fraction`, `miss_fraction`,
+  `angles_deg` (every caught stream's angle) and `number_of_streams`.
+- **Why:** this is the score the GA will try to lower.
+- **Maths:** for each user and each dribble slice i:
+  - slice flow = peak flow × fraction_i; slice volume v_i = share_i (each user
+    voids 1 unit);
+  - simulate the stream; if caught, add v_i × relative_splash(angle) to the
+    splash total; if missed, add v_i to the missed total;
+  - `splash_fraction` = splash total ÷ total volume;
+  - `miss_fraction` = missed total ÷ total volume.
+
+  We divide the splash by the **total** volume, not only the caught volume.
+  A missed stream adds 0 splash, because it is already counted as a miss.
+  Dividing by the caught volume would let a design improve its splash score
+  just by missing the difficult streams.
+- **Check by hand:** 1 user, 5 slices of 0.2. Say slices 1 and 2 are caught at
+  30 degrees (splash 0.05), slice 3 at 60 degrees (0.537), and slices 4 and 5
+  fall short.
+  - splash = 0.2 × 0.05 + 0.2 × 0.05 + 0.2 × 0.537 = **0.127**
+  - miss = 0.2 + 0.2 = **0.4**
+
 ### `run_step1.py`
 
 #### `warn_about_placeholders()`
@@ -544,6 +571,9 @@ and prints PASS or FAIL.
 | `test_inseam_spread_matches_hand_calculation` | the sd in `config.py` | (93.3 − 79.6) / 3.29 = 4.164 |
 | `test_population_outlet_range_inside_sourced_range` | 3 to 7 mm | inside 2 to 10.5 mm |
 | `test_dribble_settings_are_consistent` | dribble lists | same length; shares add up to 1 |
+| `test_scores_are_between_0_and_1` | 40 users on the bowl and the Cornucopia | both scores between 0 and 1; 200 streams each |
+| `test_same_seed_gives_same_scores` | the bowl scored twice on crowds with seed 3 | identical scores and angles |
+| `test_design_that_catches_nothing_misses_everything` | a urinal with its lip at 2 m | miss 1, splash 0, no angles |
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
@@ -600,6 +630,11 @@ and prints PASS or FAIL.
 - **Exit speed = flow / outlet area.** This assumes a round outlet with even
   speed across it.
 - **The stream starts horizontally at inseam height.** This follows the paper.
+  In the Step 2 crowd, each user's aim error is added to this.
+- **Every user voids the same volume.** So each dribble slice's volume share
+  acts directly as its weight in the scores.
+- **The outlet keeps its size as the flow falls.** So a dribble slice at 10%
+  of the peak flow leaves at 10% of the peak speed.
 - **Cornucopia sign: minus 30 degrees.** The paper writes ±. We chose minus so
   the stream reaches the open side. Still to confirm.
 - **Smooth profile = cubic spline of distance as a function of height.** This
@@ -631,7 +666,7 @@ The Step 2 tests run the same way:
 python -m tests.test_step2
 ```
 
-**Correct output:** six `PASS` lines, then `6 of 6 tests passed`.
+**Correct output:** nine `PASS` lines, then `9 of 9 tests passed` (about 5 seconds).
 
 **Correct `run_step1.py` output:**
 1. A warning listing 6 placeholder values and the placeholder splash model.

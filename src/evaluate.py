@@ -1,0 +1,88 @@
+"""
+evaluate.py - score one urinal shape on a whole crowd of users.
+
+Each user's void is split into "dribble" slices (config.py): the flow falls
+from the user's peak to a weak dribble, and each slice carries a share of
+the volume. Each slice is simulated as one stream.
+
+Two scores come out, both between 0 and 1, and lower is better for both:
+    splash_fraction - how much splash the design makes, relative to every
+                      drop of urine hitting a surface head-on.
+    miss_fraction   - share of all the urine that is not caught.
+
+Assumption: every user voids the same total volume (1 unit), so each slice
+carries its share of 1 unit. Volume shares therefore act as weights.
+"""
+
+import config
+from src import simulator
+from src import splash_model
+from src import stream
+from src import users
+
+
+def evaluate_design(profile_x_m, profile_z_m, population):
+    """
+    Score one urinal profile on a crowd of users.
+
+    Inputs:
+        profile_x_m, profile_z_m - the urinal profile, in metres
+                                   (from geometry.build_profile() or
+                                   geometry.cornucopia_profile()).
+        population               - list of user dictionaries from
+                                   population.make_population(). Must not be empty.
+
+    Output:
+        a dictionary with:
+            "splash_fraction"   - volume-weighted average relative splash
+                                  (0 to 1). A caught stream adds
+                                  volume * relative_splash(angle); a missed
+                                  stream adds 0, because it is counted in
+                                  miss_fraction instead.
+            "miss_fraction"     - missed volume / total volume (0 to 1).
+            "angles_deg"        - list of impact angles of every caught
+                                  stream, in degrees (for plots).
+            "number_of_streams" - how many streams were simulated.
+    """
+    total_volume = 0.0
+    missed_volume = 0.0
+    splash_volume = 0.0
+    angles_deg = []
+    number_of_streams = 0
+
+    for user in population:
+        for slice_index in range(len(config.DRIBBLE_FLOW_FRACTIONS)):
+            flow_fraction = config.DRIBBLE_FLOW_FRACTIONS[slice_index]
+            volume = config.DRIBBLE_VOLUME_SHARES[slice_index]
+
+            # A copy of the user whose flow rate is this slice's share of
+            # their peak flow. Everything else about them stays the same.
+            slice_flow_l_per_min = user["flow_rate_l_per_min"] * flow_fraction
+            slice_user = users.make_user(user["inseam_height_cm"],
+                                         user["standing_distance_cm"],
+                                         slice_flow_l_per_min,
+                                         user["aim_angle_deg"])
+
+            # Simulate this slice as one stream.
+            stream_x_m, stream_z_m = stream.stream_trajectory(slice_user,
+                                                              user["outlet_diameter_mm"])
+            result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+            number_of_streams = number_of_streams + 1
+
+            # Add this slice's volume to the totals.
+            total_volume = total_volume + volume
+            if result["result"] == "caught":
+                splash_volume = splash_volume + volume * splash_model.relative_splash(result["angle_deg"])
+                angles_deg.append(result["angle_deg"])
+            else:
+                missed_volume = missed_volume + volume
+
+    # Divide by the TOTAL volume (not only the caught volume). Otherwise a
+    # design could lower its splash score just by missing the hard streams.
+    scores = {
+        "splash_fraction": splash_volume / total_volume,
+        "miss_fraction": missed_volume / total_volume,
+        "angles_deg": angles_deg,
+        "number_of_streams": number_of_streams,
+    }
+    return scores

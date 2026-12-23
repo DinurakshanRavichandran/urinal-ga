@@ -211,6 +211,26 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   inseam height is our choice. The paper's percentiles are not perfectly
   symmetric: the midpoint of 79.6 and 93.3 is 86.45, not 86.6.
 
+### Step 2c: Scoring one design on the crowd (2026-12-23)
+
+- **What we did:** we added `src/evaluate.py`. `evaluate_design()` splits
+  each user's void into 5 "dribble" slices. The flow falls from 100% of the
+  user's peak to 75%, 50%, 25% and 10%, and each slice carries 20% of the
+  volume. Each slice is simulated as one stream. The function returns two
+  scores:
+  - `splash_fraction`: the volume-weighted relative splash;
+  - `miss_fraction`: the share of the volume that is not caught.
+
+  Both are between 0 and 1, and lower is better. It also returns the list
+  of impact angles for plots. Three new tests check the scores.
+- **Why:** the GA needs one or two numbers per design. A weak dribble falls
+  short much more easily than the peak flow, so a good shape must catch the
+  slow streams too.
+- **Output:** see Step 2d.
+- **Uncertain:** the dribble fractions and shares are placeholders. We assume
+  every user voids the same volume, and that the outlet stays the same size
+  as the flow falls (so the speed falls in proportion to the flow).
+
 ---
 
 ## 3. File guide

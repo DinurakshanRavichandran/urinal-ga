@@ -20,9 +20,13 @@ The plan:
    and the impinging angle when caught. It is checked against two baselines:
    a commercial bowl and the paper's Cornucopia, whose wall is traced so
    streams from its design point hit at 30 degrees.
-2. **Step 2 (to do):** a GA that searches urinal profiles (a short list of
-   control-point numbers) for low impinging angles across many users.
-3. **Step 3 (to do):** an ML surrogate that predicts the simulator's output,
+2. **Step 2 (done):** score one design on a simulated crowd of 1000 users
+   (fixed random seed), each with a falling "dribble" flow. Two scores, both
+   0 to 1 and lower is better: `splash_fraction` (volume-weighted relative
+   splash) and `miss_fraction` (share of volume not caught).
+3. **Step 3 (to do):** a GA that searches urinal profiles (a short list of
+   control-point numbers) for low scores across the crowd.
+4. **Step 4 (to do):** an ML surrogate that predicts the simulator's output,
    so the GA can run faster.
 
 ## How to run
@@ -39,6 +43,7 @@ Run the tests:
 
 ```
 python -m tests.test_simulator
+python -m tests.test_step2
 ```
 
 Run Step 1. It prints one results table per outlet diameter and urinal,
@@ -48,7 +53,15 @@ and saves `outputs/step1_compare.png`:
 python run_step1.py
 ```
 
-Run both commands from the project folder (the folder this README is in).
+Run Step 2. It scores the bowl and the Cornucopia on the crowd, prints the
+scores and the time per design, and saves `outputs/step2_scores.png`
+(about 45 seconds):
+
+```
+python run_step2.py
+```
+
+Run all commands from the project folder (the folder this README is in).
 
 ## Folder guide
 
@@ -59,11 +72,15 @@ Run both commands from the project folder (the folder this README is in).
 | `src/stream.py` | Exit speed (flow rate / outlet area) and the stream's projectile path |
 | `src/geometry.py` | Builds a smooth (cubic spline) urinal side profile from control offsets (the future GA chromosome); the baseline "commercial" bowl; the Cornucopia traced at 30 degrees |
 | `src/simulator.py` | Finds the first surface the stream crosses; returns caught/missed and the impinging angle |
+| `src/population.py` | Draws a random crowd of users with a fixed seed |
+| `src/evaluate.py` | Scores one design on a crowd: `splash_fraction` and `miss_fraction` |
 | `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
 | `src/ga.py` | Placeholder for the genetic algorithm |
 | `src/surrogate.py` | Placeholder for the ML surrogate |
 | `tests/test_simulator.py` | Simple checks of the simulator |
+| `tests/test_step2.py` | Checks of the crowd and the scores |
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
+| `run_step2.py` | Scores the bowl and the Cornucopia on the crowd and plots their impact angles |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `outputs/` | Generated plots (not stored in git) |
 
@@ -77,5 +94,5 @@ above the floor.
 
 Some values in `config.py` are **not** yet from a source. They are marked
 `[TODO]` and listed in `config.TODO_VALUES`. The splash curve in
-`src/splash_model.py` is also a placeholder. `run_step1.py` prints all of
+`src/splash_model.py` is also a placeholder. `run_step1.py` and `run_step2.py` print all of
 these every time it runs. Results stay provisional until they are replaced.

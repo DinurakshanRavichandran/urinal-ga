@@ -24,7 +24,7 @@ model.
 ### The pipeline
 
 ```
-user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  ->  (later) GA and ML
+user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  ->  crowd scores  ->  (later) GA and ML
 ```
 
 1. **User data** (`src/users.py`). Who is using the urinal: their height, how
@@ -39,8 +39,11 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
    Otherwise it is "missed".
 5. **Splash** (`src/splash_model.py`). Turns the impact angle into a splash amount,
    relative to a head-on hit.
-6. **Later: GA** (`src/ga.py`). Tries many shapes and keeps the best ones.
-7. **Later: ML surrogate** (`src/surrogate.py`). A fast model that predicts the
+6. **Crowd and scores** (`src/population.py`, `src/evaluate.py`). A random
+   crowd of users, each with a flow that falls to a dribble, gives two scores
+   for one design: `splash_fraction` and `miss_fraction`.
+7. **Later: GA** (`src/ga.py`). Tries many shapes and keeps the best ones.
+8. **Later: ML surrogate** (`src/surrogate.py`). A fast model that predicts the
    simulator's answer, so the GA can test more shapes quickly.
 
 ### Everything is 2D, seen from the side
@@ -231,6 +234,42 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   every user voids the same volume, and that the outlet stays the same size
   as the flow falls (so the speed falls in proportion to the flow).
 
+### Step 2d: Both baselines on the crowd (2026-12-23)
+
+- **What we did:** we wrote `run_step2.py`. It scores the bowl and the
+  Cornucopia on the same crowd of 1000 users (seed 42). With 5 slices per
+  user, that is 5000 streams per design. It prints the scores and the time
+  taken, and saves `outputs/step2_scores.png`: a histogram of impact angles
+  for each design, with a line at 30 degrees.
+- **Why:** to see what a single score for a whole crowd looks like before a
+  GA tries to lower it, and to measure how long one score takes.
+- **Output:**
+
+  | Design | splash_fraction | miss_fraction | caught streams | caught at ≤ 30° | time |
+  |---|---|---|---|---|---|
+  | Baseline bowl | 0.575 | 0.245 | 3776 of 5000 | 0 | 9.7 s (1.9 ms per stream) |
+  | Cornucopia | 0.076 | 0.554 | 2231 of 5000 | 393 | 31.2 s (6.2 ms per stream) |
+
+  - **Bowl:** it catches most streams, but every hit is between about 44 and
+    90 degrees. The middle 80% of hits lie between 58 and 79 degrees. Its misses come mostly from the weak dribble:
+    at 10% of peak flow, 58% of streams fall short onto the floor or the
+    front face.
+  - **Cornucopia:** hits are spread from about 3 to 57 degrees, and 393 are at
+    30 degrees or less. That is far better than the bowl. But it misses more
+    than half of the volume: many streams hit the front face below its high,
+    small placeholder lip (80.6 cm), and the fastest overshoot onto the wall
+    above.
+  - The Cornucopia's low splash score is partly because it misses so much: a
+    miss adds no splash. **This is why both scores must be kept.** A design
+    must be judged on splash and misses together.
+  - The Cornucopia takes about 3 times longer than the bowl, because its
+    traced profile has 700 pieces against the bowl's 200.
+- **Uncertain:**
+  - Every number in the table depends on the placeholders listed in
+    section 5, especially the Cornucopia's start point and the dribble slices.
+  - One design takes 10 to 30 seconds to score. A GA that tests thousands of
+    designs would take many hours. This is the reason for the ML surrogate.
+
 ---
 
 ## 3. File guide
@@ -251,7 +290,8 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 9 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything. | you, before trusting results |
-| `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you |
+| `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
+| `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
@@ -564,6 +604,29 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Does:** builds both profiles. For each outlet size, it prints two tables
   and draws a row of two panels. It then saves `outputs/step1_compare.png`.
 
+### `run_step2.py`
+
+It reuses `warn_about_placeholders()` and `splash_free_for_display()` from
+`run_step1.py`, so both scripts warn and label in the same way.
+
+#### `count_splash_free(angles_deg)`
+- **Does:** counts how many caught streams hit at or below 30 degrees (with
+  the 0.1 degree display tolerance).
+- **Input:** list of angles (degrees). **Output:** a whole number.
+- **Check by hand:** [25, 30.006, 31, 70] gives **2**.
+
+#### `plot_angle_histogram(axes, angles_deg, colour, title)`
+- **Does:** draws a histogram of impact angles in 2 degree bins from 0 to 90,
+  with a dashed line at 30 degrees.
+- **Why:** shows the whole spread of angles for a design, not just the
+  average. Bars left of the line are splash-free hits.
+
+#### `main()`
+- **Does:** makes one crowd (1000 users, seed 42) and scores both designs on
+  it, timing each with `time.perf_counter()`. It prints a table and saves
+  `outputs/step2_scores.png` (one panel per design, sharing the angle axis).
+- **Why:** the same crowd for both designs makes the comparison fair.
+
 ### `tests/test_simulator.py`
 
 Each test is a plain function using `assert`. Running the file calls each one
@@ -688,6 +751,24 @@ python -m tests.test_step2
 
 **Correct output:** nine `PASS` lines, then `9 of 9 tests passed` (about 5 seconds).
 
+Then run Step 2 (about 45 seconds):
+
+```
+python run_step2.py
+```
+
+**Correct `run_step2.py` output:**
+1. A warning listing 11 placeholder values and the placeholder splash model.
+2. `Crowd: 1000 users (seed 42), 5 dribble slices each`.
+3. A table with 2 rows. With the current placeholders: the bowl has
+   splash_fraction 0.5749 and miss_fraction 0.2448; the Cornucopia has 0.0756
+   and 0.5538. The `seconds` column depends on the computer.
+4. `Saved plot to outputs\step2_scores.png`.
+
+The scores must be exactly the same on every run, because the seed is fixed.
+Only the times change. In the plot, the bowl's bars all sit right of the
+30 degree line; the Cornucopia has bars on both sides.
+
 **Correct `run_step1.py` output:**
 1. A warning listing 6 placeholder values and the placeholder splash model.
 2. Six tables (bowl and Cornucopia, for 3, 5 and 7 mm), each with 9 rows.
@@ -789,6 +870,34 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
 - **Q: Why does the 5th percentile user miss the Cornucopia?**
   A: Their stream starts below the placeholder lip, so it cannot get in. This
   is caused by our placeholder start point, not by the paper's design.
+
+### The crowd and the scores (Step 2)
+- **Q: Why a random crowd and not just the paper's 3 heights?**
+  A: A real urinal is used by many different people. The crowd mixes heights,
+  standing distances, flows, outlet sizes and aim, so a shape cannot be tuned
+  to a single user.
+- **Q: How did you get the inseam standard deviation?**
+  A: In a normal distribution, the 5th and 95th percentiles are 1.645
+  standard deviations from the mean. So sd = (93.3 − 79.6) / (2 × 1.645) = 4.16 cm.
+- **Q: Why a fixed seed?**
+  A: So every design meets exactly the same crowd. A better score then comes
+  from a better shape, not from an easier crowd. It also makes every run
+  repeatable, which a test checks.
+- **Q: Why split each void into dribble slices?**
+  A: Flow is not constant: it falls off to a dribble at the end. The weak
+  dribble is slow and falls short easily. A design that only catches the peak
+  flow would still wet the floor.
+- **Q: Why divide splash by the total volume, not the caught volume?**
+  A: Otherwise a design could lower its splash score by missing the hard
+  streams. A missed stream counts as a miss instead.
+- **Q: The Cornucopia has much lower splash than the bowl. Is it better?**
+  A: Not simply. It misses 55% of the volume against the bowl's 24%, and a
+  miss adds no splash. That is why we keep both scores, and the GA must weigh
+  them together. With placeholder values, neither result is final.
+- **Q: How long does one design take to score?**
+  A: About 10 s for the bowl and 30 s for the Cornucopia, for 5000 streams.
+  A GA testing thousands of designs would take many hours, which is why we
+  plan an ML surrogate.
 
 ### Testing and honesty
 - **Q: How do you know the simulator is right?**

@@ -82,6 +82,7 @@ Run all commands from the project folder (the folder this README is in).
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
 | `run_step2.py` | Scores the bowl and the Cornucopia on the crowd and plots their impact angles |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
+| `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
 | `outputs/` | Generated plots (not stored in git) |
 
 ## Coordinate system

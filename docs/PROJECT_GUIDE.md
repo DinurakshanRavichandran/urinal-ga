@@ -6,6 +6,9 @@ project does, why it is there, and how to check it by hand.
 Rule: whenever code is added or changed, this guide is updated in the same
 commit (process log, file guide and function guide).
 
+The reasons behind each design choice, with alternatives and evidence, are in
+`docs/DECISIONS.md`.
+
 ---
 
 ## 1. The big picture
@@ -297,6 +300,7 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |
 | `docs/PROJECT_GUIDE.md` | This guide. | you |
+| `docs/DECISIONS.md` | One entry per design choice: option chosen, alternatives, reason, evidence (or "to be tested"). | you, in the viva |
 
 ---
 

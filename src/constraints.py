@@ -1,0 +1,154 @@
+"""
+constraints.py - check whether a design is allowed.
+
+check_constraints(genes) returns a list of text messages, one per broken
+rule. An empty list means the design is valid. It does NOT decide what to do
+with an invalid design (give it a penalty, or repair it): that choice is left
+for the GA step (see docs/DECISIONS.md, D12).
+
+The rules:
+    1. every gene inside its bounds, including the lip height inside the
+       paper's accessibility range (140 to 430 mm);
+    2. no part of the urinal sticks out from the wall further than
+       MAX_PROTRUSION_MM;
+    3. the profile does not cross itself;
+    4. the surface drains: going down the surface towards the drain at the
+       lip end (the lowest point of the profile), it must always go down,
+       and never be flatter than MIN_DRAIN_SLOPE_DEG. So there are no flat
+       patches or upward pockets where liquid would sit.
+
+Note: a profile made by decode_chromosome() always rises in height from the
+lip to the top (the spline is sampled at evenly spaced, increasing heights).
+Such a profile can never cross itself or have an upward pocket. Rules 3 and
+the "always go down" part of rule 4 are therefore safety nets, in case the
+way profiles are built ever changes; they are tested on hand-made profiles.
+The flat-patch part of rule 4 CAN fail for decoded designs.
+"""
+
+import math
+
+import config
+from src import chromosome
+from src import simulator
+
+
+def profile_crosses_itself(profile_x_m, profile_z_m):
+    """
+    Check whether any two pieces of a profile cross each other.
+
+    Neighbouring pieces always share an end point, so they are not counted.
+    For every other pair, a quick box test on height skips pairs that are
+    far apart; the rest are checked exactly with segment_intersection().
+
+    Inputs:
+        profile_x_m, profile_z_m - profile points, in metres.
+    Output:
+        True if two non-neighbouring pieces cross, otherwise False.
+    """
+    number_of_pieces = len(profile_x_m) - 1
+    for first in range(number_of_pieces):
+        # Lowest and highest point of the first piece.
+        first_z_min_m = min(profile_z_m[first], profile_z_m[first + 1])
+        first_z_max_m = max(profile_z_m[first], profile_z_m[first + 1])
+
+        # Compare with every later piece, skipping the direct neighbour.
+        for second in range(first + 2, number_of_pieces):
+            second_z_min_m = min(profile_z_m[second], profile_z_m[second + 1])
+            second_z_max_m = max(profile_z_m[second], profile_z_m[second + 1])
+
+            # Quick test: if their heights do not overlap, they cannot cross.
+            if second_z_min_m > first_z_max_m or second_z_max_m < first_z_min_m:
+                continue
+
+            # Exact test, treating the second piece as a surface.
+            surface = simulator.make_surface(profile_x_m[second], profile_z_m[second],
+                                             profile_x_m[second + 1], profile_z_m[second + 1],
+                                             "urinal")
+            s = simulator.segment_intersection(profile_x_m[first], profile_z_m[first],
+                                               profile_x_m[first + 1], profile_z_m[first + 1],
+                                               surface)
+            if s is not None:
+                return True
+    return False
+
+
+def count_drainage_problems(profile_x_m, profile_z_m):
+    """
+    Count the pieces of a profile that would stop liquid draining.
+
+    The drain is at the lip end (point 0, the lowest point). Walking up the
+    profile from the lip, every piece must go UP (so walking down it, liquid
+    runs towards the drain), and must be at least MIN_DRAIN_SLOPE_DEG steep.
+
+    Inputs:
+        profile_x_m, profile_z_m - profile points, in metres (point 0 = lip).
+    Outputs:
+        number_not_rising - pieces that are level or go down (upward pockets
+                            when seen from the drain).
+        number_too_flat   - rising pieces flatter than MIN_DRAIN_SLOPE_DEG.
+    """
+    number_not_rising = 0
+    number_too_flat = 0
+    for index in range(len(profile_x_m) - 1):
+        rise_m = profile_z_m[index + 1] - profile_z_m[index]
+        run_m = abs(profile_x_m[index + 1] - profile_x_m[index])
+
+        if rise_m <= 0.0:
+            number_not_rising = number_not_rising + 1
+            continue
+
+        # Angle of this piece above horizontal (90 = vertical).
+        slope_deg = math.degrees(math.atan2(rise_m, run_m))
+        if slope_deg < config.MIN_DRAIN_SLOPE_DEG:
+            number_too_flat = number_too_flat + 1
+    return number_not_rising, number_too_flat
+
+
+def check_constraints(genes):
+    """
+    List every rule a design breaks.
+
+    Input:
+        genes - list of 7 numbers, in the order of config.GENE_NAMES.
+    Output:
+        list of text messages, one per broken rule. Empty list = valid design.
+    """
+    violations = []
+
+    # Rule 1: every gene inside its bounds. The lip height bound is the
+    # paper's accessibility range.
+    for gene_index in range(len(config.GENE_NAMES)):
+        value = genes[gene_index]
+        lower = config.GENE_LOWER_BOUNDS[gene_index]
+        upper = config.GENE_UPPER_BOUNDS[gene_index]
+        if value < lower or value > upper:
+            violations.append(config.GENE_NAMES[gene_index] + " = " + str(round(value, 3))
+                              + " is outside " + str(lower) + " to " + str(upper))
+
+    # The other rules need the shape itself.
+    profile_x_m, profile_z_m = chromosome.decode_chromosome(genes)
+
+    # Rule 2: total protrusion. The spline can bulge out past the lip, so we
+    # use the furthest point of the whole profile, not just the lip gene.
+    furthest_mm = 0.0
+    for index in range(len(profile_x_m)):
+        distance_mm = profile_x_m[index] / config.MM_TO_M
+        if distance_mm > furthest_mm:
+            furthest_mm = distance_mm
+    if furthest_mm > config.MAX_PROTRUSION_MM:
+        violations.append("sticks out " + str(round(furthest_mm, 1)) + " mm from the wall"
+                          + " (maximum " + str(config.MAX_PROTRUSION_MM) + " mm)")
+
+    # Rule 3: the profile must not cross itself.
+    if profile_crosses_itself(profile_x_m, profile_z_m):
+        violations.append("profile crosses itself")
+
+    # Rule 4: the surface must drain towards the lip end.
+    number_not_rising, number_too_flat = count_drainage_problems(profile_x_m, profile_z_m)
+    if number_not_rising > 0:
+        violations.append(str(number_not_rising) + " pieces do not slope down towards the drain")
+    if number_too_flat > 0:
+        violations.append(str(number_too_flat) + " pieces are flatter than "
+                          + str(config.MIN_DRAIN_SLOPE_DEG) + " deg, so liquid would not drain")
+
+    return violations

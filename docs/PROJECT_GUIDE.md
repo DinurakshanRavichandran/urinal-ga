@@ -288,6 +288,55 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   200 points, from the lip at (0.25 m, 0.30 m) to the wall at 0.90 m.
 - **Uncertain:** the lip projection and top height ranges are placeholders.
 
+### Step 3b: Constraints (2026-12-25)
+
+- **What we did:** we added `src/constraints.py`. `check_constraints(genes)`
+  returns a list of broken rules (an empty list means the design is valid):
+  1. every gene inside its bounds, including the lip height (140 to 430 mm);
+  2. no part sticks out more than 300 mm from the wall (placeholder);
+  3. the profile does not cross itself;
+  4. the surface drains towards the lip end: no upward pockets, and no patch
+     flatter than 5 degrees (placeholder).
+
+  It only reports. Whether the GA will give invalid designs a penalty or
+  repair them is not decided yet (see "Penalty or repair?" below).
+- **Why:** a GA explores freely and will find shapes that cannot be built or
+  used. The rules keep the search to real, usable urinals.
+- **Output:** of 500 designs drawn at random inside the gene bounds, 379 (76%)
+  were valid. All 121 invalid ones stuck out too far: the smooth curve can
+  bulge past the lip. Checking one design takes about 15 ms.
+- **Uncertain:**
+  - A decoded design can never cross itself or have an upward pocket,
+    because its height always rises from the lip to the top. Those two checks
+    are safety nets, tested on hand-made profiles.
+  - With the 5 degree placeholder, the flat-patch rule never fired in 500
+    designs. It will only matter if the placeholder is replaced by a larger,
+    sourced slope.
+  - We assume the drain sits at the lip end, the lowest point of the profile.
+
+#### Penalty or repair?
+
+Two common ways for a GA to handle an invalid design:
+
+- **Penalty:** keep the design, but add a large number to its score for each
+  broken rule (often scaled by how badly it is broken).
+  - For: simple; the GA can pass through invalid regions to reach good valid
+    ones; the design is never changed behind the GA's back.
+  - Against: the penalty size must be tuned. Too small, and the GA settles on
+    invalid designs; too large, and it cannot use useful invalid stepping
+    stones. Invalid designs still cost a full simulation unless they are
+    skipped.
+- **Repair:** change the design until it is valid (e.g. clip genes back to
+  their bounds, or shrink the lip projection until the curve is within
+  300 mm), then score the repaired design.
+  - For: every scored design is valid; no penalty size to tune.
+  - Against: each rule needs its own repair method; repairs can pile many
+    designs onto the boundary and reduce variety; the genes the GA keeps may
+    no longer match the shape that was scored (unless the repaired genes are
+    written back).
+
+This choice is open: see `docs/DECISIONS.md`, D12.
+
 ---
 
 ## 3. File guide
@@ -304,6 +353,7 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
 | `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
 | `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
+| `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | the tests; later the sampling and `ga.py` |
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
@@ -615,6 +665,43 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - These lie on a straight line, so the profile is a straight slope from
     (0.25, 0.30) to (0, 0.90).
 
+### `src/constraints.py`
+
+#### `profile_crosses_itself(profile_x_m, profile_z_m)`
+- **Does:** checks whether any two pieces of a profile cross, ignoring
+  neighbours (which always share an end point).
+- **Output:** True or False.
+- **Why:** a shape that crosses itself cannot be built.
+- **Maths:** for each pair of non-neighbouring pieces: if their height ranges
+  do not overlap, skip; otherwise use `segment_intersection` (section on
+  `simulator.py`).
+- **Check by hand:** the pieces (0.30, 0.40)→(0.10, 0.60) and
+  (0.10, 0.40)→(0.30, 0.60) form an X and cross at (0.20, 0.50), so the answer
+  is **True**.
+
+#### `count_drainage_problems(profile_x_m, profile_z_m)`
+- **Does:** walks up the profile from the lip and counts pieces that do not
+  rise, and rising pieces flatter than `MIN_DRAIN_SLOPE_DEG`.
+- **Outputs:** `number_not_rising`, `number_too_flat`.
+- **Why:** liquid must run down to the drain at the lip end, not sit in a
+  pocket or a flat patch.
+- **Maths:** slope above horizontal = atan(rise / |run|). Rise ≤ 0 means a
+  pocket; slope < 5 degrees means too flat.
+- **Check by hand:** a piece from (0.25, 0.36) to (0.00, 0.37): rise 0.01 m,
+  run 0.25 m, atan(0.04) = **2.3 degrees**, so it is too flat.
+
+#### `check_constraints(genes)`
+- **Does:** checks all four rules and returns one message per broken rule.
+- **Input:** the 7 genes. **Output:** a list of text messages (empty = valid).
+- **Why:** reporting every problem, not just the first, helps later when
+  choosing between a penalty (which can count the problems) and a repair.
+- **Maths:** protrusion is the largest x anywhere on the decoded profile, not
+  just the lip gene, because the spline can bulge out past the lip.
+- **Check by hand:**
+  - [300, 250, 900, 0.8, 0.6, 0.4, 0.2] is a straight slope, so it passes: **[]**.
+  - Changing the lip to 500 mm gives one message:
+    `lip_height_mm = 500.0 is outside 140.0 to 430.0`.
+
 ### `run_step1.py`
 
 #### `warn_about_placeholders()`
@@ -713,6 +800,11 @@ and prints PASS or FAIL.
 |---|---|---|
 | `test_chromosome_has_one_bound_per_gene` | names and bounds in `config.py` | 7 genes, lower < upper for each |
 | `test_decode_gives_profile_of_expected_length` | decoding the example design | 200 points; lip at (0.25, 0.30); ends on the wall at 0.90 m |
+| `test_valid_design_passes_constraints` | the example design | no violations |
+| `test_too_high_lip_fails` | lip at 500 mm | one violation, about `lip_height_mm` |
+| `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | one violation: sticks out about 367 mm |
+| `test_profile_that_crosses_itself_is_found` | a hand-made X-shaped profile; the example design | True; False |
+| `test_drainage_problems_are_found` | a hand-made profile with a pocket and a flat piece | 1 not rising, 1 too flat; the example design has none |
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
@@ -792,6 +884,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
   acts directly as its weight in the scores.
 - **The outlet keeps its size as the flow falls.** So a dribble slice at 10%
   of the peak flow leaves at 10% of the peak speed.
+- **The drain is at the lip end.** Liquid on the surface runs down to the
+  lowest point of the profile, its lip end, where a drain or trough is
+  assumed to sit.
 - **Cornucopia sign: minus 30 degrees.** The paper writes ±. We chose minus so
   the stream reaches the open side. Still to confirm.
 - **Smooth profile = cubic spline of distance as a function of height.** This
@@ -831,7 +926,7 @@ The Step 3 tests:
 python -m tests.test_step3
 ```
 
-**Correct output:** two `PASS` lines, then `2 of 2 tests passed`.
+**Correct output:** seven `PASS` lines, then `7 of 7 tests passed`.
 
 Then run Step 2 (about 45 seconds):
 
@@ -980,6 +1075,27 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   A: About 10 s for the bowl and 30 s for the Cornucopia, for 5000 streams.
   A GA testing thousands of designs would take many hours, which is why we
   plan an ML surrogate.
+
+### Chromosome and constraints (Step 3)
+- **Q: Why a real-coded GA and not binary?**
+  A: The genes are lengths and heights, which are naturally real numbers.
+  Real-coded crossover and mutation work on them directly, with no decoding
+  of bit strings and no loss of precision.
+- **Q: Why are the wall offsets fractions?**
+  A: A fraction of the lip projection keeps the inner wall between the back
+  wall and the lip, whatever the lip size. With offsets in mm, many random
+  designs would have the wall sticking out past the lip.
+- **Q: Can a design cross itself?**
+  A: Not with our decoding: the profile is sampled at rising heights, so it
+  can never fold back. We still check it, as a safety net, and the check is
+  tested on a hand-made crossing profile.
+- **Q: Why measure protrusion on the whole curve, not just the lip gene?**
+  A: A spline can bulge past its control points. All 121 invalid designs out
+  of 500 random ones were rejected for this reason.
+- **Q: Penalty or repair?**
+  A: Not decided yet. A penalty is simple but needs tuning; a repair keeps
+  every scored design valid but needs a method per rule and can reduce
+  variety. We will compare them when building the GA.
 
 ### Testing and honesty
 - **Q: How do you know the simulator is right?**

@@ -141,3 +141,49 @@ file says *why* each choice was made.
 - **Evidence:** decoding is checked by a test (200 points, lip and top in the
   right place). Whether 4 wall points give enough freedom is **to be tested**
   (e.g. compare GA results with 3, 4 and 6 wall points).
+
+## D12. Invalid designs: penalty or repair (OPEN)
+
+- **Chosen:** not yet. `check_constraints()` only reports the broken rules.
+- **Alternatives:**
+  - **penalty:** score the design, then add a large number per broken rule,
+    possibly scaled by how badly it is broken;
+  - **repair:** change the design until it is valid (e.g. clip genes to their
+    bounds, shrink the lip projection until the curve fits), then score it;
+  - **death penalty:** throw invalid designs away and make new ones.
+- **Reason for waiting:** the best choice depends on how often the GA's
+  crossover and mutation make invalid designs, which we cannot know until the
+  GA exists. Reporting a list of violations supports all three options.
+- **Evidence:** 76% of designs drawn at random inside the bounds are valid
+  (379 of 500), and every invalid one broke only the protrusion rule. Which
+  option gives better GA results is **to be tested**.
+
+## D13. Drainage rule: drain at the lip end, minimum slope
+
+- **Chosen:** walking up from the lip, every piece must rise and be at least
+  `MIN_DRAIN_SLOPE_DEG` (5 degrees, placeholder) steep.
+- **Alternatives:** no drainage rule; a drain at the back wall; a rule on the
+  surface's curvature.
+- **Reason:** liquid must leave the surface. In our 2D profile the lip end is
+  always the lowest point, so it is where the drain must be.
+- **Evidence:** with 5 degrees the rule never fired on 500 random designs, so
+  for now it changes nothing. A sourced minimum slope is **to be found**;
+  its effect is **to be tested** once it is.
+
+## D14. Maximum protrusion of 300 mm, measured on the whole curve
+
+- **Chosen:** the furthest point of the decoded profile must be within
+  `MAX_PROTRUSION_MM` = 300 mm (placeholder) of the wall.
+- **Alternatives:** limit only the lip projection gene; no limit.
+- **Reason:**
+  - The spline can bulge past the lip, so only the whole curve tells the
+    real protrusion.
+  - 300 mm keeps every design in front of the closest user in the crowd
+    (standing distance from 30 cm). Without it, users could "stand inside"
+    a deep urinal, which would catch everything for the wrong reason.
+- **Evidence:** all 121 invalid designs of 500 random ones bulged past
+  300 mm. **Open issue:** the standing distance is measured from the wall,
+  not from the lip, so deeper designs bring the user closer to the lip than a
+  real user would stand. Measuring it from the lip is **to be decided**. Note
+  that the Step 1 baseline bowl (350 mm deep, a placeholder) would itself
+  break this limit.

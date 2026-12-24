@@ -8,8 +8,11 @@ Each test is a plain function that uses "assert". If an assert is false,
 Python stops with an AssertionError and the test has failed.
 """
 
+import numpy as np
+
 import config
 from src import chromosome
+from src import constraints
 
 # A simple valid design used by several tests: lip 300 mm high and 250 mm out,
 # top at 900 mm, inner wall leaning back evenly (0.8, 0.6, 0.4, 0.2 of the lip).
@@ -38,11 +41,70 @@ def test_decode_gives_profile_of_expected_length():
     assert abs(profile_z_m[len(profile_z_m) - 1] - 0.90) < 1e-9
 
 
+def test_valid_design_passes_constraints():
+    """The simple leaning-back design breaks no rule."""
+    assert constraints.check_constraints(SIMPLE_GENES) == []
+
+
+def test_too_high_lip_fails():
+    """A lip at 500 mm is above the paper's 430 mm accessibility limit."""
+    genes = list(SIMPLE_GENES)
+    genes[0] = 500.0
+    violations = constraints.check_constraints(genes)
+    assert len(violations) == 1
+    assert "lip_height_mm" in violations[0]
+
+
+def test_design_sticking_out_too_far_fails():
+    """Lip 350 mm out with the wall level with it: the curve bulges past 300 mm."""
+    genes = [140.0, 350.0, 700.0, 1.0, 1.0, 1.0, 1.0]
+    violations = constraints.check_constraints(genes)
+    assert len(violations) == 1
+    assert "sticks out" in violations[0]
+
+
+def test_profile_that_crosses_itself_is_found():
+    """A hand-made profile that loops back across itself is caught.
+
+    A decoded design can never do this (its height always rises), so the
+    check is tested on a hand-made profile: up and out, back across the
+    first piece, then up the wall.
+    """
+    crossing_x_m = np.array([0.30, 0.10, 0.10, 0.30, 0.00])
+    crossing_z_m = np.array([0.40, 0.60, 0.40, 0.60, 0.90])
+    assert constraints.profile_crosses_itself(crossing_x_m, crossing_z_m)
+
+    simple_x_m, simple_z_m = chromosome.decode_chromosome(SIMPLE_GENES)
+    assert not constraints.profile_crosses_itself(simple_x_m, simple_z_m)
+
+
+def test_drainage_problems_are_found():
+    """A hand-made profile with a dip (pocket) and a flat patch is caught."""
+    # Pieces, walking up from the lip at (0.30, 0.40):
+    #   1. down to (0.25, 0.35)        -> goes DOWN: a pocket below the lip
+    #   2. straight up to (0.25, 0.36) -> vertical, fine
+    #   3. across to (0.00, 0.37)      -> 1 cm up over 25 cm = 2.3 deg: too flat
+    #   4. straight up the wall to 0.90 -> vertical, fine
+    pocket_x_m = np.array([0.30, 0.25, 0.25, 0.00, 0.00])
+    pocket_z_m = np.array([0.40, 0.35, 0.36, 0.37, 0.90])
+    number_not_rising, number_too_flat = constraints.count_drainage_problems(pocket_x_m, pocket_z_m)
+    assert number_not_rising == 1
+    assert number_too_flat == 1
+
+    simple_x_m, simple_z_m = chromosome.decode_chromosome(SIMPLE_GENES)
+    assert constraints.count_drainage_problems(simple_x_m, simple_z_m) == (0, 0)
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
         test_chromosome_has_one_bound_per_gene,
         test_decode_gives_profile_of_expected_length,
+        test_valid_design_passes_constraints,
+        test_too_high_lip_fails,
+        test_design_sticking_out_too_far_fails,
+        test_profile_that_crosses_itself_is_found,
+        test_drainage_problems_are_found,
     ]
     number_failed = 0
     for test_function in tests_to_run:

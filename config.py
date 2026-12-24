@@ -196,6 +196,82 @@ NUM_CONTROL_POINTS = 6
 PROFILE_SAMPLES = 200
 
 # ---------------------------------------------------------------------------
+# GA chromosome (Step 3, src/chromosome.py)
+# ---------------------------------------------------------------------------
+# A design is a list of 7 real numbers ("genes"). Each gene has a lower and
+# an upper bound. src/chromosome.py explains what each gene does to the shape.
+
+# Gene 0: lip height above the floor, in mm.
+# [PAPER] the accessibility range 140 to 430 mm (same as LIP_HEIGHT_*_MM).
+LIP_HEIGHT_RANGE_MM = (LIP_HEIGHT_MIN_MM, LIP_HEIGHT_MAX_MM)
+
+# Gene 1: how far the lip sticks out from the wall, in mm.
+# [TODO] PLACEHOLDER range - NOT sourced. The upper end (350 mm) matches the
+# baseline bowl's placeholder depth. Designs that stick out further than
+# MAX_PROTRUSION_MM are rejected by the constraints.
+LIP_PROJECTION_RANGE_MM = (100.0, 350.0)
+
+# Gene 2: height of the top of the urinal, where it meets the wall, in mm
+# above the floor.
+# [TODO] PLACEHOLDER range - NOT sourced. Chosen so the top is always above
+# the lip, and reaches above most users' stream heights (about 0.74 to 0.99 m).
+TOP_HEIGHT_RANGE_MM = (700.0, 1300.0)
+
+# Genes 3 to 6: distance of the inner wall from the back wall at 4 evenly
+# spaced heights between the lip and the top, as a FRACTION of the lip
+# projection (0 = on the back wall, 1 = as far out as the lip).
+# [CHOICE] fractions keep every offset tied to the lip, whatever its size.
+WALL_OFFSET_FRACTION_RANGE = (0.0, 1.0)
+
+# Names and bounds of all 7 genes, in chromosome order.
+GENE_NAMES = ["lip_height_mm", "lip_projection_mm", "top_height_mm",
+              "wall_offset_1", "wall_offset_2", "wall_offset_3", "wall_offset_4"]
+GENE_LOWER_BOUNDS = [LIP_HEIGHT_RANGE_MM[0], LIP_PROJECTION_RANGE_MM[0], TOP_HEIGHT_RANGE_MM[0],
+                     WALL_OFFSET_FRACTION_RANGE[0], WALL_OFFSET_FRACTION_RANGE[0],
+                     WALL_OFFSET_FRACTION_RANGE[0], WALL_OFFSET_FRACTION_RANGE[0]]
+GENE_UPPER_BOUNDS = [LIP_HEIGHT_RANGE_MM[1], LIP_PROJECTION_RANGE_MM[1], TOP_HEIGHT_RANGE_MM[1],
+                     WALL_OFFSET_FRACTION_RANGE[1], WALL_OFFSET_FRACTION_RANGE[1],
+                     WALL_OFFSET_FRACTION_RANGE[1], WALL_OFFSET_FRACTION_RANGE[1]]
+
+# ---------------------------------------------------------------------------
+# Constraints on a design (Step 3, src/constraints.py)
+# ---------------------------------------------------------------------------
+
+# Largest distance any part of the urinal may stick out from the wall, in mm.
+# [TODO] PLACEHOLDER - NOT sourced. 300 mm keeps every design in front of the
+# closest user in the crowd (STANDING_DISTANCE_RANGE_CM starts at 30 cm), so
+# no simulated user stands inside the urinal.
+MAX_PROTRUSION_MM = 300.0
+
+# Smallest slope (angle above horizontal) any part of the surface may have,
+# so liquid runs down to the drain instead of sitting in a flat patch, in degrees.
+# [TODO] PLACEHOLDER - NOT sourced. Find a drainage slope from a plumbing
+# standard or a urinal design guide.
+MIN_DRAIN_SLOPE_DEG = 5.0
+
+# ---------------------------------------------------------------------------
+# Training dataset for the ML helper (Step 3, make_dataset.py)
+# ---------------------------------------------------------------------------
+
+# Number of random valid designs to score. [NUMERICAL] a starting size.
+DATASET_SIZE = 2000
+
+# Size of the crowd each design is scored on. Same seed as Step 2
+# (POPULATION_SEED), so it is the first 300 users of the Step 2 crowd.
+# [NUMERICAL] smaller than 1000 to save time; check_crowd_size.py checks
+# whether 300 is enough.
+DATASET_CROWD_SIZE = 300
+
+# Seed for the random designs. [NUMERICAL] fixed, so a stopped run can be
+# restarted and makes exactly the same designs again.
+DATASET_DESIGN_SEED = 1
+
+# check_crowd_size.py: how many random designs to compare, and their seed.
+# [NUMERICAL]
+CROWD_CHECK_DESIGNS = 20
+CROWD_CHECK_SEED = 7
+
+# ---------------------------------------------------------------------------
 # Cornucopia profile (second baseline, from the paper)
 # ---------------------------------------------------------------------------
 # The paper's Cornucopia wall meets every stream parabola z = k*r^2 at the
@@ -265,6 +341,10 @@ TODO_VALUES = [
     "AIM_ERROR_SD_DEG",
     "DRIBBLE_FLOW_FRACTIONS",
     "DRIBBLE_VOLUME_SHARES",
+    "LIP_PROJECTION_RANGE_MM",
+    "TOP_HEIGHT_RANGE_MM",
+    "MAX_PROTRUSION_MM",
+    "MIN_DRAIN_SLOPE_DEG",
     "BASELINE_LIP_HEIGHT_MM",
     "BASELINE_BOWL_DEPTH_MM",
     "BASELINE_BOWL_HEIGHT_MM",

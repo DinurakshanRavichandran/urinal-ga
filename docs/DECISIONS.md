@@ -120,3 +120,24 @@ file says *why* each choice was made.
 - **Evidence:** Step 2: the Cornucopia had lower splash (0.076 vs 0.575) but
   missed far more (0.554 vs 0.245). How the GA combines the two is **to be
   decided** in the GA step.
+
+## D11. A real-coded chromosome of 7 genes
+
+- **Chosen:** 7 real numbers: lip height, lip projection, top height (all in
+  mm), and 4 wall offsets given as fractions (0 to 1) of the lip projection.
+  They are decoded into control points and a smooth spline (D2).
+- **Alternatives:**
+  - binary-coded genes (strings of bits);
+  - wall offsets in mm instead of fractions;
+  - more wall points (more freedom, slower search) or fewer (less freedom).
+- **Reason:**
+  - Real numbers suit continuous lengths, and real-coded crossover and
+    mutation work on them directly (Week 3).
+  - Fractions tie the inner wall to the lip: whatever the lip projection, an
+    offset of 0.5 is always halfway out. In mm, many random offsets would stick
+    out past the lip.
+  - 4 wall points plus the lip give 5 control points, close to the 6 used for
+    the baseline bowl, so the shapes have similar freedom.
+- **Evidence:** decoding is checked by a test (200 points, lip and top in the
+  right place). Whether 4 wall points give enough freedom is **to be tested**
+  (e.g. compare GA results with 3, 4 and 6 wall points).

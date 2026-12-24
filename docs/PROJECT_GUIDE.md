@@ -273,6 +273,21 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   - One design takes 10 to 30 seconds to score. A GA that tests thousands of
     designs would take many hours. This is the reason for the ML surrogate.
 
+### Step 3a: The chromosome (2026-12-25)
+
+- **What we did:** we added `src/chromosome.py`. A design is now a list of 7
+  real numbers (a real-coded GA chromosome): lip height, lip projection, top
+  height, and 4 wall offsets. `decode_chromosome()` turns the 7 numbers into a
+  smooth profile using the existing spline code. Each gene's range is in
+  `config.py` (see "The chromosome" in section 5). We also added the
+  constraint and dataset settings to `config.py`, used in Steps 3b to 3d, and
+  a new test file, `tests/test_step3.py`. We started `docs/DECISIONS.md`.
+- **Why:** the GA needs a fixed-length list of numbers to cross over and
+  mutate. Real numbers suit lengths and heights better than bits.
+- **Output:** the example design [300, 250, 900, 0.8, 0.6, 0.4, 0.2] decodes to
+  200 points, from the lip at (0.25 m, 0.30 m) to the wall at 0.90 m.
+- **Uncertain:** the lip projection and top height ranges are placeholders.
+
 ---
 
 ## 3. File guide
@@ -288,11 +303,13 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 | `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. | `run_step1.py`, the tests; later `ga.py` |
 | `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
 | `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
+| `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 9 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything. | you, before trusting results |
+| `tests/test_step3.py` | Checks for the chromosome, the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
@@ -570,6 +587,34 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - splash = 0.2 × 0.05 + 0.2 × 0.05 + 0.2 × 0.537 = **0.127**
   - miss = 0.2 + 0.2 = **0.4**
 
+### `src/chromosome.py`
+
+#### `gene_value(genes, gene_name)`
+- **Does:** reads one gene by its name, e.g. `"top_height_mm"`.
+- **Inputs:** the list of 7 genes; a name from `config.GENE_NAMES`.
+- **Output:** that gene's value.
+- **Why:** `genes[2]` is easy to get wrong; a name is clear.
+- **Check by hand:** for [300, 250, 900, 0.8, 0.6, 0.4, 0.2], `"top_height_mm"`
+  is position 2, so the answer is **900**.
+
+#### `decode_chromosome(genes)`
+- **Does:** turns 7 genes into a smooth profile (200 points, metres).
+- **Input:** the list of 7 genes. **Outputs:** arrays `profile_x_m`, `profile_z_m`.
+- **Why:** the GA works on numbers; the simulator needs a shape. This is the
+  link between them.
+- **Maths:**
+  - Convert mm to m.
+  - Control offsets = [P, f1·P, f2·P, f3·P, f4·P], where P is the lip
+    projection and f1 to f4 are the wall-offset fractions.
+  - `build_profile` places them at evenly spaced heights from the lip, with
+    step = (top − lip) / 5, adds the top point on the wall, and fits the spline.
+- **Check by hand:** genes [300, 250, 900, 0.8, 0.6, 0.4, 0.2].
+  - P = 0.25 m; offsets = 0.25, 0.20, 0.15, 0.10, 0.05 m.
+  - Step = (0.90 − 0.30) / 5 = 0.12 m, so the heights are 0.30, 0.42, 0.54,
+    0.66, 0.78 m, then the top point (0, 0.90).
+  - These lie on a straight line, so the profile is a straight slope from
+    (0.25, 0.30) to (0, 0.90).
+
 ### `run_step1.py`
 
 #### `warn_about_placeholders()`
@@ -662,11 +707,29 @@ and prints PASS or FAIL.
 | `test_same_seed_gives_same_scores` | the bowl scored twice on crowds with seed 3 | identical scores and angles |
 | `test_design_that_catches_nothing_misses_everything` | a urinal with its lip at 2 m | miss 1, splash 0, no angles |
 
+### `tests/test_step3.py`
+
+| Test | What it checks | Known answer |
+|---|---|---|
+| `test_chromosome_has_one_bound_per_gene` | names and bounds in `config.py` | 7 genes, lower < upper for each |
+| `test_decode_gives_profile_of_expected_length` | decoding the example design | 200 points; lip at (0.25, 0.30); ends on the wall at 0.90 m |
+
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
 ---
 
 ## 5. Assumptions and TODO values
+
+### The chromosome (GA genes)
+
+A design is 7 real numbers. Their order is `config.GENE_NAMES`.
+
+| # | Gene | What it changes in the shape | Range | Source |
+|---|---|---|---|---|
+| 0 | `lip_height_mm` | height of the front rim above the floor; raises or lowers the bottom of the urinal | 140 to 430 mm | paper (accessibility range) |
+| 1 | `lip_projection_mm` | how far the front rim sticks out from the wall; the depth of the urinal, and the scale for genes 3 to 6 | 100 to 350 mm | **TODO** placeholder |
+| 2 | `top_height_mm` | height where the urinal meets the wall; a taller top catches fast streams | 700 to 1300 mm | **TODO** placeholder |
+| 3 to 6 | `wall_offset_1` to `wall_offset_4` | distance of the inner wall from the back wall at 4 evenly spaced heights between the lip and the top, as a fraction of the lip projection; sets the curve of the surface | 0 to 1 | our choice (by definition of a fraction) |
 
 ### Values from the paper (sourced)
 
@@ -690,6 +753,9 @@ and prints PASS or FAIL.
 | `INSEAM_HEIGHT_MEAN_CM` = 86.6, `INSEAM_HEIGHT_SD_CM` = 4.16 | the crowd's inseam heights | paper's percentiles; the normal shape is our choice; sd = (93.3 − 79.6) / (2 × 1.645) |
 | `POPULATION_OUTLET_DIAMETER_RANGE_MM` = (3.0, 7.0) | the crowd's outlet diameters (uniform) | our choice: the ends of our sensitivity cases, inside the Wheeler et al. 2012 range (checked by a test) |
 | `POPULATION_SIZE` = 1000, `POPULATION_SEED` = 42 | size of the crowd, and its fixed seed | numerical choice; any fixed seed works, it only has to be the same for every design |
+| `DATASET_SIZE` = 2000 | number of random designs scored for the ML training data | numerical: a starting size |
+| `DATASET_CROWD_SIZE` = 300 | crowd size for the dataset (the first 300 users of the seed-42 crowd) | numerical, to save time; checked by `check_crowd_size.py` |
+| `DATASET_DESIGN_SEED` = 1, `CROWD_CHECK_SEED` = 7, `CROWD_CHECK_DESIGNS` = 20 | seeds and size for random designs | numerical choice |
 
 ### Values NOT sourced yet (TODO placeholders)
 
@@ -701,6 +767,10 @@ and prints PASS or FAIL.
 | `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
 | `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |
 | `DRIBBLE_VOLUME_SHARES` | 0.2 each | equal shares assume nothing about how long each slice lasts | not sourced yet |
+| `LIP_PROJECTION_RANGE_MM` | 100 to 350 | the top end matches the baseline bowl's placeholder depth | not sourced yet |
+| `TOP_HEIGHT_RANGE_MM` | 700 to 1300 | always above the lip, and above most stream start heights (0.74 to 0.99 m) | not sourced yet |
+| `MAX_PROTRUSION_MM` | 300 | keeps every design in front of the closest user in the crowd (30 cm) | not sourced yet |
+| `MIN_DRAIN_SLOPE_DEG` | 5 | only so the code runs | not sourced yet (a plumbing standard or urinal design guide) |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
 | `BASELINE_BOWL_HEIGHT_MM` | 600 | only so the code runs | not sourced yet |
@@ -755,6 +825,14 @@ python -m tests.test_step2
 
 **Correct output:** nine `PASS` lines, then `9 of 9 tests passed` (about 5 seconds).
 
+The Step 3 tests:
+
+```
+python -m tests.test_step3
+```
+
+**Correct output:** two `PASS` lines, then `2 of 2 tests passed`.
+
 Then run Step 2 (about 45 seconds):
 
 ```
@@ -762,7 +840,7 @@ python run_step2.py
 ```
 
 **Correct `run_step2.py` output:**
-1. A warning listing 11 placeholder values and the placeholder splash model.
+1. A warning listing 15 placeholder values and the placeholder splash model.
 2. `Crowd: 1000 users (seed 42), 5 dribble slices each`.
 3. A table with 2 rows. With the current placeholders: the bowl has
    splash_fraction 0.5749 and miss_fraction 0.2448; the Cornucopia has 0.0756
@@ -774,7 +852,7 @@ Only the times change. In the plot, the bowl's bars all sit right of the
 30 degree line; the Cornucopia has bars on both sides.
 
 **Correct `run_step1.py` output:**
-1. A warning listing 6 placeholder values and the placeholder splash model.
+1. A warning listing 15 placeholder values and the placeholder splash model.
 2. Six tables (bowl and Cornucopia, for 3, 5 and 7 mm), each with 9 rows.
 3. Bowl tables: every caught angle well above 30 (about 59 to 89 degrees),
    and `splash_free` is "no" on every caught row.

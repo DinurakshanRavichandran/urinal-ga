@@ -348,9 +348,10 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Output:** 2000 valid designs (seed 1) needed 2604 tries: 604 (23%) were
   rejected. This takes about 60 seconds.
 - **Uncertain:** throwing away invalid designs removes some of the even
-  coverage. The rejected designs are deep ones whose curve bulges out, so
-  the valid set has slightly fewer designs with a large lip projection and
-  wall offsets near 1.
+  coverage. In a check of 600 designs, every rejected one had a lip
+  projection of 252 mm or more (mean 318 mm, against 196 mm for valid ones).
+  The other genes were spread about the same in both groups. So the valid
+  set has fewer designs with a large lip projection.
 
 ---
 
@@ -1145,8 +1146,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   random sampling does not guarantee. Good coverage helps the ML helper
   predict well everywhere.
 - **Q: Does throwing away invalid designs spoil the Latin hypercube?**
-  A: A little. About 23% are rejected, mostly deep designs whose curve bulges
-  out, so that corner of the space has fewer designs. But the GA cannot use
+  A: A little. About 23% are rejected, all of them deep designs (lip
+  projection 252 mm or more) whose curve bulges out, so deep designs are
+  under-represented. But the GA cannot use
   those designs either.
 - **Q: Penalty or repair?**
   A: Not decided yet. A penalty is simple but needs tuning; a repair keeps

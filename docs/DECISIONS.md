@@ -203,5 +203,7 @@ file says *why* each choice was made.
   (D12).
 - **Evidence:** a test checks that 20 LHS designs fill each of the 20 slices
   of every gene exactly once. With seed 1, 2000 valid designs need 2604
-  tries (23% rejected). Whether LHS gives a better ML model than plain random
+  tries (23% rejected). In a check of 600 designs, every rejected one had a
+  lip projection of 252 mm or more, so deep designs are under-represented;
+  the other genes were not affected. Whether LHS gives a better ML model than plain random
   sampling for the same number of designs is **to be tested**.

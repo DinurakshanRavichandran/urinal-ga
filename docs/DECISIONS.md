@@ -187,3 +187,21 @@ file says *why* each choice was made.
   real user would stand. Measuring it from the lip is **to be decided**. Note
   that the Step 1 baseline bowl (350 mm deep, a placeholder) would itself
   break this limit.
+
+## D15. Latin hypercube sampling, then reject invalid designs
+
+- **Chosen:** a Latin hypercube over the gene bounds; designs that break a
+  constraint are skipped, and new batches are made until there are enough.
+- **Alternatives:**
+  - plain random (uniform) sampling;
+  - a regular grid (with 7 genes, even 5 values per gene is 78 125 designs);
+  - quasi-random sequences (e.g. Sobol);
+  - repairing invalid designs instead of skipping them.
+- **Reason:** LHS covers every gene's range evenly for any number of designs,
+  and is simple to write with basic numpy. Skipping keeps the dataset to
+  designs the GA could really produce, without choosing a repair method yet
+  (D12).
+- **Evidence:** a test checks that 20 LHS designs fill each of the 20 slices
+  of every gene exactly once. With seed 1, 2000 valid designs need 2604
+  tries (23% rejected). Whether LHS gives a better ML model than plain random
+  sampling for the same number of designs is **to be tested**.

@@ -337,6 +337,21 @@ Two common ways for a GA to handle an invalid design:
 
 This choice is open: see `docs/DECISIONS.md`, D12.
 
+### Step 3c: Spreading designs evenly (2026-12-25)
+
+- **What we did:** we added `src/sampling.py`. `latin_hypercube()` makes
+  designs that cover each gene's range evenly. `make_valid_designs()` keeps
+  only valid designs and makes more until it has enough.
+- **Why:** the ML helper will learn from these designs. It can only predict
+  well for designs like the ones it has seen, so they must cover the whole
+  design space, without gaps.
+- **Output:** 2000 valid designs (seed 1) needed 2604 tries: 604 (23%) were
+  rejected. This takes about 60 seconds.
+- **Uncertain:** throwing away invalid designs removes some of the even
+  coverage. The rejected designs are deep ones whose curve bulges out, so
+  the valid set has slightly fewer designs with a large lip projection and
+  wall offsets near 1.
+
 ---
 
 ## 3. File guide
@@ -353,7 +368,8 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
 | `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
 | `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
-| `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | the tests; later the sampling and `ga.py` |
+| `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | `src/sampling.py`, the tests; later `ga.py` |
+| `src/sampling.py` | Latin hypercube sampling of designs, keeping only valid ones. | `make_dataset.py`, `check_crowd_size.py`, the tests |
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
@@ -702,6 +718,33 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - Changing the lip to 500 mm gives one message:
     `lip_height_mm = 500.0 is outside 140.0 to 430.0`.
 
+### `src/sampling.py`
+
+#### `latin_hypercube(number_of_samples, generator)`
+- **Does:** makes N designs. For each gene, the range is cut into N equal
+  slices, and each design gets one slice, at a random spot inside it.
+- **Inputs:** N; a numpy random generator. **Output:** list of N designs (7 genes each).
+- **Why:** plain random sampling can bunch values together and leave gaps.
+  LHS guarantees exactly one design in every slice of every gene.
+- **Maths:**
+  - For gene g, shuffle the slice numbers 0 to N−1 (`generator.permutation`).
+  - Design k gets slice s = order[k], at fraction (s + u) / N of the range,
+    where u is random between 0 and 1.
+  - Value = lower + fraction × (upper − lower).
+  - Each gene is shuffled separately, so genes are combined at random.
+- **Check by hand:** N = 4, lip height 140 to 430 mm (range 290). If design 0
+  gets slice 2 and u = 0.5, the fraction is 2.5 / 4 = 0.625, so the lip height
+  is 140 + 0.625 × 290 = **321.25 mm**. Across the 4 designs the slices are
+  0, 1, 2, 3 in some order: one lip height in each of 140–212.5,
+  212.5–285, 285–357.5 and 357.5–430 mm.
+
+#### `make_valid_designs(number_of_designs, seed)`
+- **Does:** repeats: make a Latin hypercube batch of the number still
+  missing, and keep the valid designs, until there are enough.
+- **Inputs:** how many; a seed. **Outputs:** the designs; how many were checked.
+- **Why:** the dataset should contain only designs that could really be built.
+- **Check:** with seed 1, 2000 valid designs need 2604 checks.
+
 ### `run_step1.py`
 
 #### `warn_about_placeholders()`
@@ -805,6 +848,10 @@ and prints PASS or FAIL.
 | `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | one violation: sticks out about 367 mm |
 | `test_profile_that_crosses_itself_is_found` | a hand-made X-shaped profile; the example design | True; False |
 | `test_drainage_problems_are_found` | a hand-made profile with a pocket and a flat piece | 1 not rising, 1 too flat; the example design has none |
+| `test_latin_hypercube_values_inside_bounds` | 50 LHS designs | every gene inside its bounds |
+| `test_latin_hypercube_puts_one_design_in_each_slice` | 20 LHS designs | each of the 20 slices of every gene holds exactly 1 design |
+| `test_same_seed_gives_same_designs` | 15 valid designs with seed 3, twice | identical designs and number checked |
+| `test_sampled_designs_are_valid` | 15 valid designs | every one passes `check_constraints` |
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
@@ -926,7 +973,7 @@ The Step 3 tests:
 python -m tests.test_step3
 ```
 
-**Correct output:** seven `PASS` lines, then `7 of 7 tests passed`.
+**Correct output:** eleven `PASS` lines, then `11 of 11 tests passed`.
 
 Then run Step 2 (about 45 seconds):
 
@@ -1092,6 +1139,15 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
 - **Q: Why measure protrusion on the whole curve, not just the lip gene?**
   A: A spline can bulge past its control points. All 121 invalid designs out
   of 500 random ones were rejected for this reason.
+- **Q: What is a Latin hypercube, and why use it?**
+  A: Each gene's range is cut into N equal slices, and each of the N designs
+  gets exactly one slice. So every part of every range is covered, which plain
+  random sampling does not guarantee. Good coverage helps the ML helper
+  predict well everywhere.
+- **Q: Does throwing away invalid designs spoil the Latin hypercube?**
+  A: A little. About 23% are rejected, mostly deep designs whose curve bulges
+  out, so that corner of the space has fewer designs. But the GA cannot use
+  those designs either.
 - **Q: Penalty or repair?**
   A: Not decided yet. A penalty is simple but needs tuning; a repair keeps
   every scored design valid but needs a method per rule and can reduce

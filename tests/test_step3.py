@@ -13,6 +13,7 @@ import numpy as np
 import config
 from src import chromosome
 from src import constraints
+from src import sampling
 
 # A simple valid design used by several tests: lip 300 mm high and 250 mm out,
 # top at 900 mm, inner wall leaning back evenly (0.8, 0.6, 0.4, 0.2 of the lip).
@@ -95,6 +96,49 @@ def test_drainage_problems_are_found():
     assert constraints.count_drainage_problems(simple_x_m, simple_z_m) == (0, 0)
 
 
+def test_latin_hypercube_values_inside_bounds():
+    """Every gene of every Latin hypercube design lies inside its bounds."""
+    generator = np.random.default_rng(5)
+    designs = sampling.latin_hypercube(50, generator)
+    assert len(designs) == 50
+    for design in designs:
+        for gene_index in range(len(config.GENE_NAMES)):
+            assert config.GENE_LOWER_BOUNDS[gene_index] <= design[gene_index]
+            assert design[gene_index] <= config.GENE_UPPER_BOUNDS[gene_index]
+
+
+def test_latin_hypercube_puts_one_design_in_each_slice():
+    """With N designs, each of the N equal slices of every gene holds exactly one."""
+    number_of_samples = 20
+    designs = sampling.latin_hypercube(number_of_samples, np.random.default_rng(5))
+    for gene_index in range(len(config.GENE_NAMES)):
+        lower = config.GENE_LOWER_BOUNDS[gene_index]
+        upper = config.GENE_UPPER_BOUNDS[gene_index]
+        designs_in_slice = [0] * number_of_samples
+        for design in designs:
+            fraction = (design[gene_index] - lower) / (upper - lower)
+            slice_number = int(fraction * number_of_samples)
+            designs_in_slice[slice_number] = designs_in_slice[slice_number] + 1
+        assert designs_in_slice == [1] * number_of_samples
+
+
+def test_same_seed_gives_same_designs():
+    """make_valid_designs with the same seed gives exactly the same designs."""
+    first_designs, first_checked = sampling.make_valid_designs(15, seed=3)
+    second_designs, second_checked = sampling.make_valid_designs(15, seed=3)
+    assert first_designs == second_designs
+    assert first_checked == second_checked
+
+
+def test_sampled_designs_are_valid():
+    """Every design from make_valid_designs passes the constraints."""
+    designs, number_checked = sampling.make_valid_designs(15, seed=3)
+    assert len(designs) == 15
+    assert number_checked >= 15
+    for design in designs:
+        assert constraints.check_constraints(design) == []
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
@@ -105,6 +149,10 @@ if __name__ == "__main__":
         test_design_sticking_out_too_far_fails,
         test_profile_that_crosses_itself_is_found,
         test_drainage_problems_are_found,
+        test_latin_hypercube_values_inside_bounds,
+        test_latin_hypercube_puts_one_design_in_each_slice,
+        test_same_seed_gives_same_designs,
+        test_sampled_designs_are_valid,
     ]
     number_failed = 0
     for test_function in tests_to_run:

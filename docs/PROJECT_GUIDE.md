@@ -383,6 +383,30 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   - Changing `DATASET_SIZE` changes every design, because the Latin hypercube
     slices depend on how many designs are made. The script notices and stops.
 
+### Step 3e: Is a crowd of 300 users enough? (2026-12-25)
+
+- **What we did:** we wrote `check_crowd_size.py`. It scores 20 random valid
+  designs (seed 7) on 300 users and on 1000 users, and compares the scores.
+  Both crowds use seed 42, so the 300 users are exactly the first 300 of the
+  1000.
+- **Why:** 300 users make the dataset about 3 times faster than 1000. That is
+  only worth it if the scores barely change.
+- **Output:**
+
+  | Score | mean difference | largest difference | spread between designs (sd) | rank correlation |
+  |---|---|---|---|---|
+  | `splash_fraction` | 0.0045 | 0.0112 | 0.120 | 1.000 |
+  | `miss_fraction` | 0.0035 | 0.0109 | 0.106 | 0.9985 |
+
+  - The largest difference is about a tenth of how much scores vary from one
+    design to another.
+  - The 20 designs come out in the same order on both crowds (splash), or
+    almost the same order (misses).
+  - So 300 users are enough to tell these designs apart. The check took 705 s.
+- **Uncertain:** designs whose scores are within about 0.01 of each other may
+  swap order. Late in a GA run, when designs become very similar, this could
+  matter. It is worth checking again then.
+
 ---
 
 ## 3. File guide
@@ -409,6 +433,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/test_step3.py` | Checks for the chromosome, the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
+| `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -885,10 +910,6 @@ and prints PASS or FAIL.
 | `test_same_seed_gives_same_designs` | 15 valid designs with seed 3, twice | identical designs and number checked |
 | `test_sampled_designs_are_valid` | 15 valid designs | every one passes `check_constraints` |
 
-`src/ga.py` and `src/surrogate.py` have no functions yet.
-
----
-
 ### `make_dataset.py`
 
 #### `read_saved_rows(path)`
@@ -918,6 +939,27 @@ and prints PASS or FAIL.
   rest up to `number_to_score`, and prints progress every 50 designs.
 - **Check:** `python make_dataset.py 50` run twice: the second run says
   "50 designs already saved" and scores 0.
+
+### `check_crowd_size.py`
+
+#### `main()`
+- **Does:** scores the same 20 designs on both crowds, prints one row per
+  design, then for each score: the mean and largest difference, the spread
+  between designs, their ratio, and the Spearman rank correlation.
+- **Why:** to show, with numbers, that the smaller crowd is good enough.
+- **Maths:**
+  - Spread between designs = standard deviation of the 1000-user scores.
+    If the differences are much smaller than this, the small crowd can still
+    tell designs apart.
+  - Spearman rank correlation: put the designs in order by each crowd's
+    score, and correlate the two orders. 1 means exactly the same order.
+- **Check by hand:** design 15 has splash 0.4195 on 300 users and 0.4083 on
+  1000 users: a difference of **0.0112**, the largest of the 20. 0.0112 ÷ 0.1198
+  = **0.093**.
+
+`src/ga.py` and `src/surrogate.py` have no functions yet.
+
+---
 
 ## 5. Assumptions and TODO values
 
@@ -1047,6 +1089,17 @@ python make_dataset.py 50
 The full run, `python make_dataset.py`, takes about 3 hours. It can be stopped
 with Ctrl+C at any time and started again with the same command; it carries
 on from where it stopped.
+
+Check the crowd size (about 12 minutes):
+
+```
+python check_crowd_size.py
+```
+
+**Correct output:** a 20-row table, then for `splash_fraction` a largest
+difference of 0.0112 and a rank correlation of 1.0, and for `miss_fraction`
+0.0109 and 0.9985. These numbers must be the same on every run (fixed seeds);
+only the time changes.
 
 **Correct output:** the placeholder warning, then
 `2604 checked, 604 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
@@ -1232,6 +1285,11 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   already on disk. The same seed makes the same designs again, so the next
   run skips the saved ones. A check stops the run if the saved genes no
   longer match, e.g. after a change to `config.py`.
+- **Q: Why score the dataset on 300 users instead of 1000?**
+  A: It is about 3 times faster. We checked 20 designs on both crowds: the
+  scores differ by at most 0.011, about a tenth of the spread between
+  designs, and the designs come out in the same order (rank correlation 1.0
+  for splash, 0.9985 for misses).
 - **Q: Penalty or repair?**
   A: Not decided yet. A penalty is simple but needs tuning; a repair keeps
   every scored design valid but needs a method per rule and can reduce

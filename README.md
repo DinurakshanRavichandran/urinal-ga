@@ -24,10 +24,11 @@ The plan:
    (fixed random seed), each with a falling "dribble" flow. Two scores, both
    0 to 1 and lower is better: `splash_fraction` (volume-weighted relative
    splash) and `miss_fraction` (share of volume not caught).
-3. **Step 3 (to do):** a GA that searches urinal profiles (a short list of
-   control-point numbers) for low scores across the crowd.
+3. **Step 3 (in progress):** a 7-gene real-coded chromosome, design
+   constraints, Latin hypercube sampling of valid designs, and a training
+   dataset of scored designs for the ML helper.
 4. **Step 4 (to do):** an ML surrogate that predicts the simulator's output,
-   so the GA can run faster.
+   and a GA that searches urinal profiles for low scores across the crowd.
 
 ## How to run
 
@@ -44,6 +45,7 @@ Run the tests:
 ```
 python -m tests.test_simulator
 python -m tests.test_step2
+python -m tests.test_step3
 ```
 
 Run Step 1. It prints one results table per outlet diameter and urinal,
@@ -61,6 +63,15 @@ scores and the time per design, and saves `outputs/step2_scores.png`
 python run_step2.py
 ```
 
+Make the training dataset (`python make_dataset.py 50` scores only the
+first 50 designs; the full run takes about 3 hours and can be stopped and
+restarted), and check that a 300-user crowd is enough:
+
+```
+python make_dataset.py
+python check_crowd_size.py
+```
+
 Run all commands from the project folder (the folder this README is in).
 
 ## Folder guide
@@ -74,6 +85,9 @@ Run all commands from the project folder (the folder this README is in).
 | `src/simulator.py` | Finds the first surface the stream crosses; returns caught/missed and the impinging angle |
 | `src/population.py` | Draws a random crowd of users with a fixed seed |
 | `src/evaluate.py` | Scores one design on a crowd: `splash_fraction` and `miss_fraction` |
+| `src/chromosome.py` | The 7-gene chromosome and its decoding into a profile |
+| `src/constraints.py` | Lists the rules a design breaks (bounds, protrusion, self-crossing, drainage) |
+| `src/sampling.py` | Latin hypercube sampling of valid designs |
 | `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
 | `src/ga.py` | Placeholder for the genetic algorithm |
 | `src/surrogate.py` | Placeholder for the ML surrogate |
@@ -81,6 +95,9 @@ Run all commands from the project folder (the folder this README is in).
 | `tests/test_step2.py` | Checks of the crowd and the scores |
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
 | `run_step2.py` | Scores the bowl and the Cornucopia on the crowd and plots their impact angles |
+| `tests/test_step3.py` | Checks of the chromosome, constraints and sampling |
+| `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
+| `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
 | `outputs/` | Generated plots (not stored in git) |

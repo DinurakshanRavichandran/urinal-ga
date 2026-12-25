@@ -221,3 +221,21 @@ file says *why* each choice was made.
 - **Evidence:** a run killed after 53 designs left no broken line, and the
   next run scored only the missing ones. A changed gene made the next run
   stop. Re-scoring saved designs gave exactly the same scores.
+
+## D17. Score the dataset on 300 users, not 1000
+
+- **Chosen:** `DATASET_CROWD_SIZE` = 300 (the first 300 users of the
+  seed-42 crowd).
+- **Alternatives:** the full 1000-user crowd from Step 2; fewer users
+  (e.g. 100).
+- **Reason:** about 3 times faster (about 3 hours for 2000 designs instead of
+  about 10), if the scores barely change.
+- **Evidence:** `check_crowd_size.py`, 20 random valid designs (seed 7):
+  - `splash_fraction`: largest difference 0.0112, against a spread between
+    designs of 0.120; rank correlation 1.000;
+  - `miss_fraction`: largest difference 0.0109, against a spread of 0.106;
+    rank correlation 0.9985.
+
+  Whether 300 is still enough to separate the very similar designs found late
+  in a GA run is **to be tested**. Whether 100 would also be enough was not
+  tested.

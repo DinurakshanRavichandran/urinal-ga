@@ -254,6 +254,8 @@ MIN_DRAIN_SLOPE_DEG = 5.0
 # ---------------------------------------------------------------------------
 
 # Number of random valid designs to score. [NUMERICAL] a starting size.
+# Changing it changes EVERY design, because the Latin hypercube slices depend
+# on how many designs are made. make_dataset.py notices this and stops.
 DATASET_SIZE = 2000
 
 # Size of the crowd each design is scored on. Same seed as Step 2

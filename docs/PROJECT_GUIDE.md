@@ -353,6 +353,36 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   The other genes were spread about the same in both groups. So the valid
   set has fewer designs with a large lip projection.
 
+### Step 3d: The training dataset (2026-12-25)
+
+- **What we did:** we wrote `make_dataset.py`. It makes 2000 valid designs
+  (seed 1), scores each on a fixed crowd of 300 users (seed 42), and adds one
+  row per design to `outputs/dataset.csv`: `design_id`, the 7 genes,
+  `splash_fraction`, `miss_fraction` and `seconds`. Each row is written as
+  soon as the design is scored, so a stopped run can carry on where it left off.
+- **Why:** the ML helper needs examples to learn from: designs and their
+  true scores. Writing each row straight away means hours of work are not
+  lost if the computer stops.
+- **Output (first 50 designs only):**
+  - about 5.5 s per design on average (median 4.1 s), so all 2000 designs
+    would take about 3 hours;
+  - `splash_fraction` from 0.05 to 0.48 (mean 0.21);
+  - `miss_fraction` from 0.35 to 0.83 (mean 0.58). Every one of these random
+    designs misses more than the baseline bowl (0.24 in Step 2).
+- **Checks we ran:**
+  - Running again skipped all 50 saved designs.
+  - A run stopped partway through (after 53 designs) left no broken line, and
+    the next run scored only the 2 missing designs.
+  - Changing one saved gene made the next run stop with a clear message.
+  - Re-scoring a saved design gave exactly the same scores.
+  - After these checks the file was put back to exactly the first 50 designs.
+- **Uncertain:**
+  - One design took 45.6 s once but 11 s when timed again. The `seconds`
+    column is wall-clock time, so it also depends on what else the computer
+    is doing.
+  - Changing `DATASET_SIZE` changes every design, because the Latin hypercube
+    slices depend on how many designs are made. The script notices and stops.
+
 ---
 
 ## 3. File guide
@@ -379,6 +409,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/test_step3.py` | Checks for the chromosome, the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
+| `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
@@ -858,6 +889,36 @@ and prints PASS or FAIL.
 
 ---
 
+### `make_dataset.py`
+
+#### `read_saved_rows(path)`
+- **Does:** reads the rows an earlier run saved (an empty table if there is no file).
+- **Why:** to know which designs to skip.
+- **Maths:** reads with `float_precision="round_trip"`, so every number comes
+  back exactly as written. The default reader can be wrong in the last digit
+  (about 10⁻¹⁷).
+
+#### `check_saved_rows_match(saved_rows, designs)`
+- **Does:** compares each saved design's genes with the regenerated design of
+  the same id, and stops the program if any differ by more than 10⁻⁹.
+- **Why:** if `config.py` changed between runs, the same id would mean a
+  different design, and the file would silently mix two datasets.
+- **Check:** changing one saved lip height by 1 mm makes the next run stop with
+  "Saved design 3 has different genes from this run".
+
+#### `append_row(path, values)`
+- **Does:** adds one line to the CSV file and closes it straight away.
+- **Why:** closing the file puts the row safely on disk, so stopping the
+  program loses at most the design being scored.
+- **Maths:** `str(float(x))` writes the shortest text that reads back as
+  exactly the same number.
+
+#### `main(number_to_score)`
+- **Does:** makes the designs and the crowd, skips saved designs, scores the
+  rest up to `number_to_score`, and prints progress every 50 designs.
+- **Check:** `python make_dataset.py 50` run twice: the second run says
+  "50 designs already saved" and scores 0.
+
 ## 5. Assumptions and TODO values
 
 ### The chromosome (GA genes)
@@ -975,6 +1036,22 @@ python -m tests.test_step3
 ```
 
 **Correct output:** eleven `PASS` lines, then `11 of 11 tests passed`.
+
+Make the training dataset. For a first check, score only the first 50 designs
+(about 5 minutes, including about 1 minute to make the designs):
+
+```
+python make_dataset.py 50
+```
+
+The full run, `python make_dataset.py`, takes about 3 hours. It can be stopped
+with Ctrl+C at any time and started again with the same command; it carries
+on from where it stopped.
+
+**Correct output:** the placeholder warning, then
+`2604 checked, 604 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
+the number already saved, a progress line every 50 designs, and
+`Done: ...`.
 
 Then run Step 2 (about 45 seconds):
 
@@ -1150,6 +1227,11 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   projection 252 mm or more) whose curve bulges out, so deep designs are
   under-represented. But the GA cannot use
   those designs either.
+- **Q: Why write each dataset row as soon as it is scored?**
+  A: The full run takes about 3 hours. If it stops, every finished design is
+  already on disk. The same seed makes the same designs again, so the next
+  run skips the saved ones. A check stops the run if the saved genes no
+  longer match, e.g. after a change to `config.py`.
 - **Q: Penalty or repair?**
   A: Not decided yet. A penalty is simple but needs tuning; a repair keeps
   every scored design valid but needs a method per rule and can reduce

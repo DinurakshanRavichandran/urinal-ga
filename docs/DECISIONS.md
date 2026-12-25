@@ -207,3 +207,17 @@ file says *why* each choice was made.
   lip projection of 252 mm or more, so deep designs are under-represented;
   the other genes were not affected. Whether LHS gives a better ML model than plain random
   sampling for the same number of designs is **to be tested**.
+
+## D16. A restartable dataset file, written one row at a time
+
+- **Chosen:** append each design's row to `outputs/dataset.csv` as soon as it
+  is scored. On restart, regenerate the same designs (fixed seed), check that
+  the saved genes match, and skip the saved designs.
+- **Alternatives:** keep all results in memory and save at the end; save in
+  blocks of e.g. 50 designs; one file per design.
+- **Reason:** the full run takes hours. Saving at the end could lose
+  everything; one row at a time loses at most the design being scored, and
+  one CSV is easy to read with pandas.
+- **Evidence:** a run killed after 53 designs left no broken line, and the
+  next run scored only the missing ones. A changed gene made the next run
+  stop. Re-scoring saved designs gave exactly the same scores.

@@ -122,6 +122,18 @@ def test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point():
         assert abs(result["angle_deg"] - config.CRITICAL_ANGLE_DEG) < 2.0
 
 
+def test_stream_stops_just_below_the_floor():
+    """The stream ends at its first point below the floor, and follows z = z0 - g t^2 / 2."""
+    user = users.make_user(86.6, 40.0, 0.7, 0.0)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, 5.0)
+    last = len(stream_z_m) - 1
+    assert stream_z_m[last] < 0.0
+    assert stream_z_m[last - 1] >= 0.0
+
+    # Point 200 is at t = 0.1 s: z = 0.866 - 0.5 * 9.81 * 0.01 = 0.81695 m.
+    assert abs(stream_z_m[200] - 0.81695) < 1e-9
+
+
 def test_placeholder_splash_model_anchor_points():
     """The placeholder splash curve gives 1 head-on and about 0.05 at the critical angle."""
     assert abs(splash_model.relative_splash(90.0) - 1.0) < 1e-9
@@ -192,6 +204,7 @@ if __name__ == "__main__":
         test_stream_below_lip_misses,
         test_cornucopia_hit_at_30_degrees_from_design_point,
         test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point,
+        test_stream_stops_just_below_the_floor,
         test_placeholder_splash_model_anchor_points,
         test_fast_first_crossing_matches_brute_force,
         test_outlet_sensitivity_cases_inside_sourced_range,

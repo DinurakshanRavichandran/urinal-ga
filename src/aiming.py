@@ -62,7 +62,7 @@ def aim_target_point(profile_x_m, profile_z_m):
     return float(profile_x_m[last]), float(profile_z_m[last])
 
 
-def landing_point(user, outlet_diameter_mm, surfaces, time_step_s):
+def landing_point(user, outlet_diameter_mm, surfaces, time_step_s, boxes=None):
     """
     Where a stream first lands on anything: urinal, wall or floor.
 
@@ -71,12 +71,14 @@ def landing_point(user, outlet_diameter_mm, surfaces, time_step_s):
         outlet_diameter_mm - outlet diameter, in mm.
         surfaces           - surfaces of the design (simulator.build_surfaces()).
         time_step_s        - time step of the stream, in seconds.
+        boxes              - the surfaces' boxes (simulator.surface_boxes()),
+                             or None to work them out here.
     Outputs:
         landing_x_m, landing_z_m - the landing point, in metres
                                    (None, None if the stream hits nothing).
     """
     stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm, time_step_s)
-    best_index, best_s, best_surface = simulator.first_crossing(stream_x_m, stream_z_m, surfaces)
+    best_index, best_s, best_surface = simulator.first_crossing(stream_x_m, stream_z_m, surfaces, boxes)
     if best_surface is None:
         return None, None
 
@@ -109,11 +111,14 @@ def best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_
     best_angle_deg = None
     best_distance_m = None
 
+    # The surfaces' boxes are the same for every angle: work them out once.
+    boxes = simulator.surface_boxes(surfaces)
+
     # Try every angle in turn; keep the one whose landing point is closest.
     for angle_number in range(number_of_angles):
         angle_deg = config.AIM_SEARCH_MIN_DEG + angle_number * config.AIM_SEARCH_STEP_DEG
         user = users.make_user(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, angle_deg)
-        landing_x_m, landing_z_m = landing_point(user, outlet_diameter_mm, surfaces, time_step_s)
+        landing_x_m, landing_z_m = landing_point(user, outlet_diameter_mm, surfaces, time_step_s, boxes)
         if landing_x_m is None:
             continue
         distance_m = math.hypot(landing_x_m - target_x_m, landing_z_m - target_z_m)

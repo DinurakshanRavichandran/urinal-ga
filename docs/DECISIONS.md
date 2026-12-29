@@ -382,6 +382,10 @@ file says *why* each choice was made.
   (10 times faster). A straight piece then stays within 0.03 mm of the curve.
   The same angle was found for 148 of 150 users on 5 designs; the other 2
   differed by 1 degree. Test `test_coarse_search_finds_same_angle_as_fine`.
+- **Speed (no change to answers):** the surfaces' boxes are worked out once
+  per user, and the stream is computed with numpy arrays instead of a loop.
+  Scores, angles and stream points were checked to be exactly the same; the
+  time fell by 2.2 times.
 - **Evidence:** test `test_aimed_stream_lands_near_target` (within 2 cm).
   On the example design, 78% of peak streams are caught against 38% to 0% of
   the weaker slices. The target point, and whether men aim like this, are

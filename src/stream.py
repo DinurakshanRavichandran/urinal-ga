@@ -64,27 +64,23 @@ def stream_trajectory(user, outlet_diameter_mm, time_step_s=config.TIME_STEP_S):
     velocity_x_m_per_s = -speed_m_per_s * math.cos(aim_angle_rad)
     velocity_z_m_per_s = speed_m_per_s * math.sin(aim_angle_rad)
 
-    # Step through time and record where the stream is at each step.
+    # Work out where the stream is at every time step at once, with numpy
+    # arrays (one value per time step). This gives exactly the same numbers
+    # as a loop over the steps, but is much faster.
     # Horizontal: constant speed. Vertical: starts at velocity_z and gravity
     # slows it / speeds it downwards (z = z0 + v*t - g*t^2/2).
-    x_list_m = []
-    z_list_m = []
     number_of_steps = int(config.MAX_TIME_S / time_step_s)
-    for step in range(number_of_steps + 1):
-        time_s = step * time_step_s
-        x_m = user["exit_x_m"] + velocity_x_m_per_s * time_s
-        z_m = (user["exit_z_m"]
-               + velocity_z_m_per_s * time_s
-               - 0.5 * config.GRAVITY_M_PER_S2 * time_s * time_s)
-        x_list_m.append(x_m)
-        z_list_m.append(z_m)
+    times_s = np.arange(number_of_steps + 1) * time_step_s
+    x_array_m = user["exit_x_m"] + velocity_x_m_per_s * times_s
+    z_array_m = (user["exit_z_m"]
+                 + velocity_z_m_per_s * times_s
+                 - 0.5 * config.GRAVITY_M_PER_S2 * times_s * times_s)
 
-        # Stop once the stream is below the floor. We keep this last point
-        # so the simulator can find where the stream crosses the floor.
-        if z_m < 0.0:
-            break
-
-    # Turn the lists into numpy arrays so they are easy to plot.
-    x_array_m = np.array(x_list_m)
-    z_array_m = np.array(z_list_m)
+    # Stop at the first point below the floor. We keep that last point so the
+    # simulator can find where the stream crosses the floor.
+    below_floor = np.nonzero(z_array_m < 0.0)[0]
+    if len(below_floor) > 0:
+        last_index = int(below_floor[0])
+        x_array_m = x_array_m[0:last_index + 1]
+        z_array_m = z_array_m[0:last_index + 1]
     return x_array_m, z_array_m

@@ -633,6 +633,23 @@ This choice is open: see `docs/DECISIONS.md`, D12.
     where their peak flow will land.
   - The aim range (−60 to +60 degrees) is our choice.
 
+### Step 3l-b: A faster aim search, with the same answers (2026-12-30)
+
+- **What we did:**
+  - New function `simulator.surface_boxes()`. A design's surfaces never
+    change, so the aim search works out their boxes once per user instead of
+    once per angle, and passes them to `first_crossing()`.
+  - `stream_trajectory()` now works out every time step at once with numpy
+    arrays, instead of a Python loop. It uses the same sums in the same order,
+    so it gives exactly the same numbers.
+  - One new test: the stream stops at its first point below the floor.
+- **Why:** the profile showed that about half of `first_crossing()`'s time
+  was spent rebuilding the same boxes, and much of the rest in the stream loop.
+- **Output:** on 4 designs × 60 users, every score, impact angle, aim angle
+  and stream point is **identical** to before (compared exactly), and the time
+  fell from 23.9 s to 10.8 s.
+- **Uncertain:** nothing new; the per-design time is in Step 3m.
+
 ---
 
 ## 3. File guide
@@ -654,7 +671,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
-| `tests/test_simulator.py` | 10 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
+| `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
 | `tests/test_aiming.py` | 4 checks of the aiming: the target point, a stream landing near it, the coarse search, one angle for all slices. | you, before trusting results |
@@ -713,7 +730,9 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   `AIM_SEARCH_TIME_STEP_S`.
 - **Outputs:** two numpy arrays, `x_m` and `z_m` (metres).
 - **Why:** the simulator needs the stream as a chain of short straight pieces.
-- **Physics/maths:** projectile motion with no air resistance:
+- **Physics/maths:** projectile motion with no air resistance, worked out for
+  every time step at once with numpy, then cut after the first point below
+  the floor:
   - `x = x0 − v·cos(aim)·t` (minus because moving towards the wall makes x smaller)
   - `z = z0 + v·sin(aim)·t − ½·g·t²`
 
@@ -890,7 +909,14 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
     cos = 0.7071, so the angle is **45 degrees**.
   - A horizontal stream (−1, 0) on the same wall: dot = 0, so the angle is **90 degrees**.
 
-#### `first_crossing(stream_x_m, stream_z_m, surfaces)`
+#### `surface_boxes(surfaces)`
+- **Does:** works out the box (smallest and largest x and z) around every surface.
+- **Input:** the surfaces. **Outputs:** 4 numpy arrays (m), one value per surface.
+- **Why:** a design's surfaces never change, so the aim search works out
+  the boxes once and reuses them for every angle.
+- **Check by hand:** the floor from (0, 0) to (5, 0) has the box x 0 to 5, z 0 to 0.
+
+#### `first_crossing(stream_x_m, stream_z_m, surfaces, boxes)`
 - **Does:** finds the first stream piece that crosses a surface, where along
   the piece it crosses (s), and which surface.
 - **Outputs:** `best_index`, `best_s`, `best_surface` (all `None` if nothing is crossed).
@@ -965,10 +991,11 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   straight slope from (0.25, 0.30) to (0, 0.90) has its middle at
   **(0.125, 0.60)**.
 
-#### `landing_point(user, outlet_diameter_mm, surfaces, time_step_s)`
+#### `landing_point(user, outlet_diameter_mm, surfaces, time_step_s, boxes)`
 - **Does:** finds where a stream first lands on anything (urinal, wall,
   floor or front face).
-- **Inputs:** a user; outlet diameter (mm); the design's surfaces; time step (s).
+- **Inputs:** a user; outlet diameter (mm); the design's surfaces; time step
+  (s); the surfaces' boxes (or None to work them out).
 - **Outputs:** the landing point's x and z (m), or None, None if nothing is hit.
 - **Why:** the aim search compares landing points with the target.
 - **Maths:** `first_crossing()` gives the piece and the fraction s along it;
@@ -1203,6 +1230,7 @@ and prints PASS or FAIL.
 | `test_stream_aimed_away_misses` | aimed away from the wall | missed, lands on floor |
 | `test_stream_below_lip_misses` | starts below the lip | missed |
 | `test_cornucopia_hit_at_30_degrees_from_design_point` | 2 speeds from the design point | 30 ± 2 degrees |
+| `test_stream_stops_just_below_the_floor` | 86.6 cm, 0.7 L/min, 5 mm, horizontal | last point below the floor, the one before it not; z at t = 0.1 s is 0.81695 m |
 | `test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point` | the crowd Cornucopia; 1.4 and 1.9 L/min, 5 mm, horizontal, from 55 cm | caught at 30 ± 2 degrees |
 | `test_placeholder_splash_model_anchor_points` | splash curve ends | 1 at 90 degrees, 0.05 at 30 degrees |
 | `test_fast_first_crossing_matches_brute_force` | fast hit search on 5 users × 2 urinals | exactly the same as checking every pair |
@@ -1413,7 +1441,7 @@ python -m tests.test_simulator
 python run_step1.py
 ```
 
-**Correct test output:** ten `PASS` lines, then `10 of 10 tests passed`. Any
+**Correct test output:** eleven `PASS` lines, then `11 of 11 tests passed`. Any
 `FAIL` means something is broken; the script then exits with code 1.
 
 The Step 2 tests run the same way:

@@ -166,7 +166,33 @@ def impinging_angle_deg(stream_dx_m, stream_dz_m, surface):
     return angle_deg
 
 
-def first_crossing(stream_x_m, stream_z_m, surfaces):
+def surface_boxes(surfaces):
+    """
+    The box around every surface: its smallest and largest x and z.
+
+    The surfaces of a design never change, so a caller that tests many
+    streams on one design (the aim search) works the boxes out once with this
+    function and passes them to first_crossing().
+
+    Input:
+        surfaces - list of surface dictionaries (build_surfaces).
+    Outputs:
+        x_min_m, x_max_m, z_min_m, z_max_m - numpy arrays, one value per surface, in metres.
+    """
+    x_min_list_m = []
+    x_max_list_m = []
+    z_min_list_m = []
+    z_max_list_m = []
+    for surface in surfaces:
+        x_min_list_m.append(min(surface["x1_m"], surface["x2_m"]))
+        x_max_list_m.append(max(surface["x1_m"], surface["x2_m"]))
+        z_min_list_m.append(min(surface["z1_m"], surface["z2_m"]))
+        z_max_list_m.append(max(surface["z1_m"], surface["z2_m"]))
+    return (np.array(x_min_list_m), np.array(x_max_list_m),
+            np.array(z_min_list_m), np.array(z_max_list_m))
+
+
+def first_crossing(stream_x_m, stream_z_m, surfaces, boxes=None):
     """
     Find the first place where the stream crosses any surface.
 
@@ -185,6 +211,8 @@ def first_crossing(stream_x_m, stream_z_m, surfaces):
     Inputs:
         stream_x_m, stream_z_m - stream points, in metres.
         surfaces               - list of surface dictionaries (build_surfaces).
+        boxes                  - the surfaces' boxes from surface_boxes(), or
+                                 None to work them out here.
 
     Outputs:
         best_index   - index of the stream piece where the first crossing
@@ -207,20 +235,10 @@ def first_crossing(stream_x_m, stream_z_m, surfaces):
     piece_z_min_m = np.minimum(start_z_m, end_z_m) - margin_m
     piece_z_max_m = np.maximum(start_z_m, end_z_m) + margin_m
 
-    # Box around each surface, collected into numpy arrays.
-    surface_x_min_list_m = []
-    surface_x_max_list_m = []
-    surface_z_min_list_m = []
-    surface_z_max_list_m = []
-    for surface in surfaces:
-        surface_x_min_list_m.append(min(surface["x1_m"], surface["x2_m"]))
-        surface_x_max_list_m.append(max(surface["x1_m"], surface["x2_m"]))
-        surface_z_min_list_m.append(min(surface["z1_m"], surface["z2_m"]))
-        surface_z_max_list_m.append(max(surface["z1_m"], surface["z2_m"]))
-    surface_x_min_m = np.array(surface_x_min_list_m)
-    surface_x_max_m = np.array(surface_x_max_list_m)
-    surface_z_min_m = np.array(surface_z_min_list_m)
-    surface_z_max_m = np.array(surface_z_max_list_m)
+    # Box around each surface (worked out here unless the caller gave them).
+    if boxes is None:
+        boxes = surface_boxes(surfaces)
+    surface_x_min_m, surface_x_max_m, surface_z_min_m, surface_z_max_m = boxes
 
     # Turn the piece arrays into columns. numpy then compares every piece
     # (one row each) with every surface (one column each), giving a table

@@ -166,9 +166,12 @@ file says *why* each choice was made.
   surface's curvature.
 - **Reason:** liquid must leave the surface. In our 2D profile the lip end is
   always the lowest point, so it is where the drain must be.
-- **Evidence:** with 5 degrees the rule never fired on 500 random designs, so
-  for now it changes nothing. A sourced minimum slope is **to be found**;
-  its effect is **to be tested** once it is.
+- **Evidence:** with 5 degrees the rule never fired on 500 plain random
+  designs. On 1000 Latin hypercube designs (seed 5) it fired on 5 (0.5%):
+  short pieces just flatter than 5 degrees, just above the lip or just below
+  the top. 4 of the 5 also broke the protrusion rule. So for now it changes
+  very little. A sourced minimum slope is **to be found**; its effect is
+  **to be tested** once it is.
 
 ## D14. Maximum protrusion of 300 mm, measured on the whole curve
 
@@ -188,6 +191,11 @@ file says *why* each choice was made.
   front, so users can no longer stand inside a deep urinal. The second reason
   above no longer applies; the limit now only stops a design reaching too far
   into the room. Whether it is still needed is **to be decided**.
+- **Update (D19):** the curve can no longer bulge past the lip, so the
+  furthest point is always the lip, and this rule now just rejects lip
+  projection genes above 300 mm (the top 20% of the 100 to 350 mm range).
+  Lowering the gene's upper bound to 300 mm would give the same designs
+  with none wasted; **to be decided**.
 
 ## D15. Latin hypercube sampling, then reject invalid designs
 
@@ -206,7 +214,10 @@ file says *why* each choice was made.
   of every gene exactly once. With seed 1, 2000 valid designs need 2604
   tries (23% rejected). In a check of 600 designs, every rejected one had a
   lip projection of 252 mm or more, so deep designs are under-represented;
-  the other genes were not affected. Whether LHS gives a better ML model than plain random
+  the other genes were not affected.
+  - **After D19:** 2501 tries (501, 20.0%, rejected). In 1000 designs, every
+    protrusion rejection had a lip projection above 300 mm, so designs from
+    100 to 300 mm keep even coverage and deeper ones are simply cut off. Whether LHS gives a better ML model than plain random
   sampling for the same number of designs is **to be tested**.
 
 ## D16. A restartable dataset file, written one row at a time
@@ -268,3 +279,29 @@ file says *why* each choice was made.
   Measured from the front it may be much too far; a sourced range is **to be
   found**. The Cornucopia's design point (5 cm in front of its lip) no longer
   matches where the crowd stands; whether to re-trace it is **to be decided**.
+
+## D19. Build "no bulge past the lip" into the encoding
+
+- **Chosen:** in `decode_chromosome()`, after the spline is sampled, any point
+  further from the wall than the lip (the lip projection gene) is set to the
+  lip's distance. With wall offsets as fractions of at most 1 (D11), the inner
+  wall can then never stick out past the lip.
+- **Alternatives:**
+  - keep rejecting designs whose curve bulges (as before): wastes designs and
+    makes the protrusion rule depend on all 7 genes in a hard-to-predict way;
+  - a shape-preserving curve (e.g. scipy's `PchipInterpolator`), which never
+    overshoots its points: smooth everywhere, but it changes every decoded
+    shape and is not the smooth-curve code the baseline bowl uses;
+  - lower the upper bound of the wall offset fractions: does not guarantee
+    anything, because the spline bulges because of the shape, not one value.
+- **Reason:** the constraint is satisfied by construction, so no GA child or
+  sampled design can break it. It uses the same idea as `build_profile()`,
+  which already pulls points behind the wall back onto it.
+- **Evidence:**
+  - Test `test_inner_wall_never_sticks_out_past_lip`: [140, 350, 700, 1, 1, 1, 1]
+    reaches exactly 350 mm (about 367 mm before), and 200 random designs never
+    go past their lip.
+  - Rejections fell from 23% to 20.0% (2501 tries for 2000 designs).
+  - Cost: where points are pulled back, that short part of the surface is
+    vertical, with a small corner at each end. Whether those corners change
+    impact angles noticeably is **to be tested**.

@@ -57,11 +57,28 @@ def test_too_high_lip_fails():
 
 
 def test_design_sticking_out_too_far_fails():
-    """Lip 350 mm out with the wall level with it: the curve bulges past 300 mm."""
+    """Lip 350 mm out from the wall: past the 300 mm limit."""
     genes = [140.0, 350.0, 700.0, 1.0, 1.0, 1.0, 1.0]
     violations = constraints.check_constraints(genes)
     assert len(violations) == 1
     assert "sticks out" in violations[0]
+
+
+def test_inner_wall_never_sticks_out_past_lip():
+    """No decoded profile goes further from the wall than its lip."""
+    # Wall level with the lip all the way up: without the limit in
+    # decode_chromosome() the spline bulges out to about 367 mm here.
+    genes = [140.0, 350.0, 700.0, 1.0, 1.0, 1.0, 1.0]
+    profile_x_m, profile_z_m = chromosome.decode_chromosome(genes)
+    assert abs(np.max(profile_x_m) - 0.350) < 1e-12
+
+    # The same must hold for many random designs inside the bounds.
+    generator = np.random.default_rng(11)
+    for genes in sampling.latin_hypercube(200, generator):
+        lip_projection_m = genes[1] * config.MM_TO_M
+        profile_x_m, profile_z_m = chromosome.decode_chromosome(genes)
+        assert np.max(profile_x_m) <= lip_projection_m
+        assert profile_x_m[0] == lip_projection_m
 
 
 def test_profile_that_crosses_itself_is_found():
@@ -147,6 +164,7 @@ if __name__ == "__main__":
         test_valid_design_passes_constraints,
         test_too_high_lip_fails,
         test_design_sticking_out_too_far_fails,
+        test_inner_wall_never_sticks_out_past_lip,
         test_profile_that_crosses_itself_is_found,
         test_drainage_problems_are_found,
         test_latin_hypercube_values_inside_bounds,

@@ -32,6 +32,14 @@ The control points are therefore:
     the top:          (0, top_height), on the back wall
 where step = (top_height - lip_height) / 5. A smooth curve is drawn through
 them by geometry.build_profile().
+
+The inner wall can never stick out past the lip. The wall offsets are
+fractions of at most 1, so every control point is at or behind the lip. But a
+smooth spline can still bulge a little past its points, so decode_chromosome()
+also limits every point of the curve to at most lip_projection from the wall.
+The "no bulge past the lip" rule is therefore built into the encoding: every
+chromosome decodes to a profile whose furthest point from the wall is its lip,
+and no design has to be rejected for it (see docs/DECISIONS.md, D19).
 """
 
 import config
@@ -64,6 +72,7 @@ def decode_chromosome(genes):
         profile_x_m - numpy array (PROFILE_SAMPLES values) of distances from the wall, in metres.
         profile_z_m - numpy array (PROFILE_SAMPLES values) of heights above the floor, in metres.
         Point 0 is the lip; the last point is on the wall at the top.
+        No point is further from the wall than the lip (lip_projection).
     """
     # Read the three size genes and convert millimetres to metres.
     lip_height_m = gene_value(genes, "lip_height_mm") * config.MM_TO_M
@@ -81,4 +90,14 @@ def decode_chromosome(genes):
     # heights from the lip upwards, adds the top point on the wall, and
     # samples a cubic spline through them.
     profile_x_m, profile_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
+
+    # The spline can bulge out past the lip between its points, even though
+    # no control point is past the lip. Pull any such point back to the lip's
+    # distance from the wall, so the inner wall never sticks out past the lip.
+    # (The same idea as build_profile() pulling points back to the wall.)
+    # Where this happens, that short part of the surface becomes vertical.
+    for index in range(len(profile_x_m)):
+        if profile_x_m[index] > lip_projection_m:
+            profile_x_m[index] = lip_projection_m
+
     return profile_x_m, profile_z_m

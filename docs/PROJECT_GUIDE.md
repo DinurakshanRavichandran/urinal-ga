@@ -464,6 +464,35 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   - For a fair comparison, the Cornucopia's design point should probably sit
     where the crowd stands. That is **to be decided**.
 
+### Step 3g: The inner wall can never stick out past the lip (2026-12-29)
+
+- **What we did:** `decode_chromosome()` now pulls back any point of the curve
+  that is further from the wall than the lip, to the lip's distance. The wall
+  offsets were already fractions of at most 1, so no control point was past
+  the lip; but the smooth spline could still bulge out between its points
+  (up to about 367 mm for a 350 mm lip). One new test.
+- **Why:** the rule "no part sticks out past the lip" is now built into the
+  encoding. Every chromosome decodes to a profile whose furthest point is the
+  lip, so the protrusion rule only needs to look at the lip projection gene,
+  and no design is rejected for a bulge.
+- **Output:**
+  - 2000 valid designs (seed 1) now need 2501 tries: 501 (20.0%) rejected,
+    against 604 (23%) before.
+  - In a separate check of 1000 Latin hypercube designs (seed 5), 201 were
+    rejected: 200 for sticking out (every one has a lip projection gene above
+    300 mm, the 20% of its 100 to 350 mm range above the limit) and 5 for
+    drainage (4 of them also stuck out). No decoded profile went past its lip.
+  - The drainage rule **does** fire for a few designs: short pieces flatter
+    than 5 degrees just above the lip or just below the top. Step 3b's "never
+    fired" was measured on 500 plain random designs and was too strong. The
+    same 5 designs fail with or without this change.
+- **Uncertain:**
+  - Where the curve is pulled back, that short part of the surface becomes
+    vertical, with a small corner at each end, instead of smooth.
+  - The protrusion limit (300 mm) now just cuts off the top of the lip
+    projection range (100 to 350 mm). Either the gene range or the limit
+    should change, so that no designs are wasted; that is **to be decided**.
+
 ---
 
 ## 3. File guide
@@ -487,7 +516,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
-| `tests/test_step3.py` | Checks for the chromosome, the constraints and the sampling. | you, before trusting results |
+| `tests/test_step3.py` | 12 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
@@ -806,12 +835,17 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
     projection and f1 to f4 are the wall-offset fractions.
   - `build_profile` places them at evenly spaced heights from the lip, with
     step = (top − lip) / 5, adds the top point on the wall, and fits the spline.
+  - Any point of the curve further than P from the wall is set to P, so the
+    inner wall never sticks out past the lip (the spline can bulge between
+    its points even though every fraction is at most 1).
 - **Check by hand:** genes [300, 250, 900, 0.8, 0.6, 0.4, 0.2].
   - P = 0.25 m; offsets = 0.25, 0.20, 0.15, 0.10, 0.05 m.
   - Step = (0.90 − 0.30) / 5 = 0.12 m, so the heights are 0.30, 0.42, 0.54,
     0.66, 0.78 m, then the top point (0, 0.90).
   - These lie on a straight line, so the profile is a straight slope from
-    (0.25, 0.30) to (0, 0.90).
+    (0.25, 0.30) to (0, 0.90). Nothing is past P, so nothing is pulled back.
+  - Genes [140, 350, 700, 1, 1, 1, 1]: the spline alone bulges to about
+    0.367 m, so those points are set to **0.350 m**.
 
 ### `src/constraints.py`
 
@@ -843,8 +877,10 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Input:** the 7 genes. **Output:** a list of text messages (empty = valid).
 - **Why:** reporting every problem, not just the first, helps later when
   choosing between a penalty (which can count the problems) and a repair.
-- **Maths:** protrusion is the largest x anywhere on the decoded profile, not
-  just the lip gene, because the spline can bulge out past the lip.
+- **Maths:** protrusion is the largest x anywhere on the decoded profile.
+  `decode_chromosome()` never lets the curve go past the lip, so for a decoded
+  design this equals the lip projection. Measuring the whole curve keeps the
+  rule right if the way profiles are built ever changes.
 - **Check by hand:**
   - [300, 250, 900, 0.8, 0.6, 0.4, 0.2] is a straight slope, so it passes: **[]**.
   - Changing the lip to 500 mm gives one message:
@@ -875,7 +911,7 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   missing, and keep the valid designs, until there are enough.
 - **Inputs:** how many; a seed. **Outputs:** the designs; how many were checked.
 - **Why:** the dataset should contain only designs that could really be built.
-- **Check:** with seed 1, 2000 valid designs need 2604 checks.
+- **Check:** with seed 1, 2000 valid designs need 2501 checks (501 rejected).
 
 ### `run_step1.py`
 
@@ -979,7 +1015,8 @@ and prints PASS or FAIL.
 | `test_decode_gives_profile_of_expected_length` | decoding the example design | 200 points; lip at (0.25, 0.30); ends on the wall at 0.90 m |
 | `test_valid_design_passes_constraints` | the example design | no violations |
 | `test_too_high_lip_fails` | lip at 500 mm | one violation, about `lip_height_mm` |
-| `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | one violation: sticks out about 367 mm |
+| `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | one violation: sticks out 350 mm |
+| `test_inner_wall_never_sticks_out_past_lip` | the same genes; then 200 Latin hypercube designs (seed 11) | furthest point exactly 350 mm (the spline alone reaches about 367 mm); no profile further out than its lip |
 | `test_profile_that_crosses_itself_is_found` | a hand-made X-shaped profile; the example design | True; False |
 | `test_drainage_problems_are_found` | a hand-made profile with a pocket and a flat piece | 1 not rising, 1 too flat; the example design has none |
 | `test_latin_hypercube_values_inside_bounds` | 50 LHS designs | every gene inside its bounds |
@@ -1157,7 +1194,7 @@ The Step 3 tests:
 python -m tests.test_step3
 ```
 
-**Correct output:** eleven `PASS` lines, then `11 of 11 tests passed`.
+**Correct output:** twelve `PASS` lines, then `12 of 12 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 5 minutes, including about 1 minute to make the designs):
@@ -1182,7 +1219,7 @@ difference of 0.0112 and a rank correlation of 1.0, and for `miss_fraction`
 only the time changes.
 
 **Correct output:** the placeholder warning, then
-`2604 checked, 604 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
+`2501 checked, 501 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
 the number already saved, a progress line every 50 designs, and
 `Done: ...`.
 
@@ -1353,19 +1390,21 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   A: Not with our decoding: the profile is sampled at rising heights, so it
   can never fold back. We still check it, as a safety net, and the check is
   tested on a hand-made crossing profile.
-- **Q: Why measure protrusion on the whole curve, not just the lip gene?**
-  A: A spline can bulge past its control points. All 121 invalid designs out
-  of 500 random ones were rejected for this reason.
+- **Q: Can the inner wall stick out past the lip?**
+  A: No. A spline can bulge past its control points, so `decode_chromosome()`
+  pulls any point further out than the lip back to the lip's distance. The
+  rule is built into the encoding, so no design has to be rejected for it.
+  Before this, every invalid random design was rejected for a bulge.
 - **Q: What is a Latin hypercube, and why use it?**
   A: Each gene's range is cut into N equal slices, and each of the N designs
   gets exactly one slice. So every part of every range is covered, which plain
   random sampling does not guarantee. Good coverage helps the ML helper
   predict well everywhere.
 - **Q: Does throwing away invalid designs spoil the Latin hypercube?**
-  A: A little. About 23% are rejected, all of them deep designs (lip
-  projection 252 mm or more) whose curve bulges out, so deep designs are
-  under-represented. But the GA cannot use
-  those designs either.
+  A: A little. About 20% are rejected, almost all because their lip projection
+  gene is above the 300 mm limit. So designs deeper than 300 mm are missing,
+  but the GA cannot use those designs either. The rest of every gene's range
+  is still evenly covered.
 - **Q: Why write each dataset row as soon as it is scored?**
   A: The full run takes about 3 hours. If it stops, every finished design is
   already on disk. The same seed makes the same designs again, so the next

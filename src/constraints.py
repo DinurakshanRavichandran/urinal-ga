@@ -128,8 +128,10 @@ def check_constraints(genes):
     # The other rules need the shape itself.
     profile_x_m, profile_z_m = chromosome.decode_chromosome(genes)
 
-    # Rule 2: total protrusion. The spline can bulge out past the lip, so we
-    # use the furthest point of the whole profile, not just the lip gene.
+    # Rule 2: total protrusion, measured on the whole profile. decode_chromosome()
+    # never lets the curve bulge past the lip, so for a decoded design this is
+    # the lip projection; measuring the whole curve keeps the rule correct if
+    # the way profiles are built ever changes.
     furthest_mm = 0.0
     for index in range(len(profile_x_m)):
         distance_mm = profile_x_m[index] / config.MM_TO_M

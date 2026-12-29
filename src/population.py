@@ -3,8 +3,8 @@ population.py - a simulated crowd of users.
 
 One urinal shape must work for many different people, not just the paper's
 three heights. So we draw a crowd of users at random: each user gets an
-inseam height, standing distance, peak flow rate, outlet diameter and aim
-error from the distributions in config.py.
+inseam height, standing distance (from the urinal's front), peak flow rate,
+outlet diameter and aim error from the distributions in config.py.
 
 Why a fixed seed matters:
     A computer's random numbers come from a "seed". The same seed always
@@ -18,7 +18,6 @@ Why a fixed seed matters:
 import numpy as np
 
 import config
-from src import users
 
 
 def make_population(number_of_users, seed):
@@ -31,12 +30,19 @@ def make_population(number_of_users, seed):
                           (e.g. config.POPULATION_SEED). Same seed -> same crowd.
 
     Output:
-        list of user dictionaries. Each is made by users.make_user(), with
-        "flow_rate_l_per_min" holding the user's PEAK flow rate, plus two
-        extra keys:
-            "outlet_diameter_mm" - the user's outlet diameter, in mm
-            "aim_error_deg"      - the user's aim error, in degrees
-                                   (already added into "aim_angle_deg")
+        list of user dictionaries, each with:
+            "inseam_height_cm"     - inseam height (the stream's exit height), in cm
+            "standing_distance_cm" - distance from the FRONT of the urinal to
+                                     the stream's exit point, in cm
+            "flow_rate_l_per_min"  - the user's PEAK flow rate, in L/min
+            "aim_angle_deg"        - aim, in degrees above horizontal
+                                     (AIM_ANGLE_DEG plus the aim error)
+            "outlet_diameter_mm"   - the user's outlet diameter, in mm
+            "aim_error_deg"        - the user's aim error, in degrees
+                                     (already added into "aim_angle_deg")
+        A crowd user has no exit point yet: where they stand from the wall
+        depends on how far the urinal sticks out, so evaluate.py places them
+        in front of each design.
     """
     # A random number generator that starts from the given seed.
     generator = np.random.default_rng(seed)
@@ -63,10 +69,14 @@ def make_population(number_of_users, seed):
         # The aim is the paper's horizontal aim plus this user's error.
         aim_angle_deg = config.AIM_ANGLE_DEG + aim_error_deg
 
-        user = users.make_user(inseam_height_cm, standing_distance_cm,
-                               peak_flow_l_per_min, aim_angle_deg)
-        user["outlet_diameter_mm"] = outlet_diameter_mm
-        user["aim_error_deg"] = aim_error_deg
+        user = {
+            "inseam_height_cm": inseam_height_cm,
+            "standing_distance_cm": standing_distance_cm,
+            "flow_rate_l_per_min": peak_flow_l_per_min,
+            "aim_angle_deg": aim_angle_deg,
+            "outlet_diameter_mm": outlet_diameter_mm,
+            "aim_error_deg": aim_error_deg,
+        }
         population.append(user)
 
     return population

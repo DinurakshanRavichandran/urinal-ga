@@ -263,6 +263,26 @@ def first_crossing(stream_x_m, stream_z_m, surfaces):
     return best_index, best_s, best_surface
 
 
+def urinal_front_m(profile_x_m):
+    """
+    How far the front of the urinal is from the wall: the largest distance
+    from the wall of any point on the profile. For our designs this is the lip.
+
+    Users stand a distance from this front edge, not from the wall, because
+    real users stand relative to the urinal in front of them.
+
+    Input:
+        profile_x_m - numpy array of the profile's distances from the wall, in metres.
+    Output:
+        distance of the front edge from the wall, in metres.
+    """
+    front_m = 0.0
+    for x_m in profile_x_m:
+        if x_m > front_m:
+            front_m = float(x_m)
+    return front_m
+
+
 def simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m):
     """
     Find where the stream first meets the urinal, the wall or the floor.

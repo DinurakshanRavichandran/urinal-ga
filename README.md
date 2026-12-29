@@ -79,7 +79,7 @@ Run all commands from the project folder (the folder this README is in).
 | Path | What it is |
 |---|---|
 | `config.py` | Every constant in one place, each labelled with its source: `[PAPER]`, `[PHYSICS]`, `[NUMERICAL]` or `[TODO]` placeholder |
-| `src/users.py` | Creates one user (inseam height, standing distance, flow rate, aim angle) |
+| `src/users.py` | Creates one user (inseam height, distance from the wall, flow rate, aim angle) |
 | `src/stream.py` | Exit speed (flow rate / outlet area) and the stream's projectile path |
 | `src/geometry.py` | Builds a smooth (cubic spline) urinal side profile from control offsets (the future GA chromosome); the baseline "commercial" bowl; the Cornucopia traced at 30 degrees |
 | `src/simulator.py` | Finds the first surface the stream crosses; returns caught/missed and the impinging angle |

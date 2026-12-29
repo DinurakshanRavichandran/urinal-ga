@@ -14,6 +14,7 @@ import config
 from src import evaluate
 from src import geometry
 from src import population
+from src import simulator
 
 
 def baseline_profiles():
@@ -120,6 +121,23 @@ def test_design_that_catches_nothing_misses_everything():
     assert len(scores["angles_deg"]) == 0
 
 
+def test_urinal_front_is_the_furthest_point():
+    """The front edge is the profile point furthest from the wall (0.30 m here, not the lip's 0.25 m)."""
+    profile_x_m = np.array([0.25, 0.30, 0.10, 0.0])
+    assert simulator.urinal_front_m(profile_x_m) == 0.30
+
+
+def test_users_stand_in_front_of_the_urinal():
+    """Moving a urinal 10 cm out from the wall moves the users with it, so the scores stay the same."""
+    profile_x_m, profile_z_m = baseline_profiles()[0]
+    moved_x_m = profile_x_m + 0.10
+    crowd = population.make_population(40, seed=1)
+    scores = evaluate.evaluate_design(profile_x_m, profile_z_m, crowd)
+    moved_scores = evaluate.evaluate_design(moved_x_m, profile_z_m, crowd)
+    assert abs(scores["splash_fraction"] - moved_scores["splash_fraction"]) < 1e-9
+    assert scores["miss_fraction"] == moved_scores["miss_fraction"]
+
+
 # Run every test when this file is run directly, and report the results.
 if __name__ == "__main__":
     tests_to_run = [
@@ -132,6 +150,8 @@ if __name__ == "__main__":
         test_scores_are_between_0_and_1,
         test_same_seed_gives_same_scores,
         test_design_that_catches_nothing_misses_everything,
+        test_urinal_front_is_the_furthest_point,
+        test_users_stand_in_front_of_the_urinal,
     ]
     number_failed = 0
     for test_function in tests_to_run:

@@ -92,7 +92,7 @@ def run_all_users(profile_x_m, profile_z_m, outlet_diameter_mm):
             flow_rate_l_per_min = config.FLOW_RATES_L_PER_MIN[flow_index]
 
             # Make the user, their stream, and find where it lands.
-            user = users.make_user(inseam_height_cm, config.STANDING_DISTANCE_CM,
+            user = users.make_user(inseam_height_cm, config.DESIGN_SOURCE_DISTANCE_CM,
                                    flow_rate_l_per_min, config.AIM_ANGLE_DEG)
             stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm)
             result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
@@ -190,7 +190,7 @@ def plot_streams(axes, profile_x_m, profile_z_m, streams, title):
     axes.plot([0.0, config.FLOOR_LENGTH_M], [0.0, 0.0], color="#666666", linewidth=2)
 
     # Same limits on every panel so they can be compared by eye.
-    axes.set_xlim(-0.05, config.STANDING_DISTANCE_CM * config.CM_TO_M + 0.1)
+    axes.set_xlim(-0.05, config.DESIGN_SOURCE_DISTANCE_CM * config.CM_TO_M + 0.1)
     axes.set_ylim(-0.02, 1.1)
     axes.set_aspect("equal")
     axes.set_title(title, fontsize=10)

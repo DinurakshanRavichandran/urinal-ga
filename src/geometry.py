@@ -169,7 +169,7 @@ def cornucopia_profile():
       trace it with Euler steps: from the current point, take a small step
       in r and move z by (slope * step). Repeat until the wall is reached.
 
-    Inputs:  none (reads the CORNUCOPIA_* and STANDING_DISTANCE_CM values in config.py).
+    Inputs:  none (reads the CORNUCOPIA_* and DESIGN_SOURCE_DISTANCE_CM values in config.py).
     Outputs:
         x_m - numpy array of distances from the wall, in metres.
         z_m - numpy array of heights above the floor, in metres.
@@ -177,7 +177,7 @@ def cornucopia_profile():
     """
     # Where the design source point is, in the wall/floor coordinates.
     source_height_m = config.CORNUCOPIA_DESIGN_HEIGHT_CM * config.CM_TO_M
-    source_distance_m = config.STANDING_DISTANCE_CM * config.CM_TO_M
+    source_distance_m = config.DESIGN_SOURCE_DISTANCE_CM * config.CM_TO_M
 
     # Start point of the curve (the lip), in the source coordinates (r, z down).
     r_m = config.CORNUCOPIA_START_DISTANCE_CM * config.CM_TO_M

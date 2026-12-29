@@ -31,7 +31,7 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 ```
 
 1. **User data** (`src/users.py`). Who is using the urinal: their height, how
-   far from the wall they stand, their flow rate and their aim.
+   far in front of the urinal they stand, their flow rate and their aim.
 2. **Stream** (`src/stream.py`). The path of the urine stream, worked out as a
    thrown object under gravity (projectile motion).
 3. **Urinal profile** (`src/geometry.py`). The shape of the urinal seen from the
@@ -52,7 +52,9 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 ### Everything is 2D, seen from the side
 
 - `x` = horizontal distance from the wall, in metres. The wall is `x = 0`.
-  The user stands at positive `x`.
+  The user stands at positive `x`. In the crowd (Step 2 onwards), each user
+  stands their standing distance in front of the urinal's front edge, so
+  their distance from the wall depends on the design.
 - `z` = height above the floor, in metres. The floor is `z = 0`.
 
 ---
@@ -246,7 +248,8 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   for each design, with a line at 30 degrees.
 - **Why:** to see what a single score for a whole crowd looks like before a
   GA tries to lower it, and to measure how long one score takes.
-- **Output:**
+- **Output** (measured with standing distance from the **wall**; see Step 3f
+  for the scores with standing distance from the urinal's front):
 
   | Design | splash_fraction | miss_fraction | caught streams | caught at ≤ 30° | time |
   |---|---|---|---|---|---|
@@ -407,6 +410,60 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   swap order. Late in a GA run, when designs become very similar, this could
   matter. It is worth checking again then.
 
+### Step 3f: Users stand in front of the urinal, not from the wall (2026-12-29)
+
+- **What we did:**
+  - The crowd's standing distance is now measured from the **front** of the
+    urinal: the point of the profile that sticks out furthest from the wall
+    (the lip, for our designs). Before, it was measured from the wall.
+  - New function `simulator.urinal_front_m()` finds the front edge.
+    `evaluate_design()` places each user at front + standing distance from
+    the wall.
+  - `make_population()` now makes users without an exit point, because where
+    they stand from the wall depends on the design. The random draws are in
+    the same order, so the crowd's values are unchanged.
+  - `make_user()` takes the distance from the **wall** (its argument is
+    renamed `distance_from_wall_cm`).
+  - Step 1's fixed placeholder `STANDING_DISTANCE_CM` is renamed
+    `DESIGN_SOURCE_DISTANCE_CM`. Step 1 still measures from the wall, because
+    its streams must start at the Cornucopia's design source point, the point
+    the curve is traced from.
+  - Two new tests in `tests/test_step2.py`.
+- **Why:** real users stand relative to the urinal's front edge. Measured from
+  the wall, a deeper urinal brought users closer to its lip. Both baselines
+  stick out 350 mm, so every user with a standing distance under 35 cm
+  started their stream above the urinal itself.
+- **Output:**
+  - Step 1's output is unchanged: only the name of the renamed placeholder
+    differs, line by line.
+  - `run_step2.py` (1000 users):
+
+    | Design | standing distance from | splash_fraction | miss_fraction | caught streams |
+    |---|---|---|---|---|
+    | Baseline bowl | wall (Step 2d) | 0.575 | 0.245 | 3776 of 5000 |
+    | Baseline bowl | front (now) | 0.106 | 0.889 | 554 of 5000 |
+    | Cornucopia | wall (Step 2d) | 0.076 | 0.554 | 2231 of 5000 |
+    | Cornucopia | front (now) | 0.0000 | 0.996 | 19 of 5000 |
+
+  - Users now stand 65 to 85 cm from the wall in front of both baselines,
+    instead of 30 to 50 cm. Their streams travel 30 to 50 cm before they reach
+    the lip, and most fall to the floor first. On 300 users, every bowl stream
+    at 25% or 10% of peak flow landed on the floor, and only 93 of 300 were
+    caught even at peak flow.
+  - The bowl's splash score fell only because it now misses most of the
+    volume (a miss adds no splash).
+  - The Cornucopia was traced for a source point 5 cm in front of its lip
+    (`CORNUCOPIA_START_DISTANCE_CM`). The crowd now stands 30 to 50 cm in
+    front, far from that point, so almost everything falls short.
+  - The numbers in Steps 2d, 3d and 3e were measured with the old rule.
+- **Uncertain:**
+  - The 30 to 50 cm range was a spread around a placeholder distance from the
+    **wall**. Measured from the front, it may be far too large. The scores now
+    depend strongly on it, so a sourced standing distance matters more than
+    before.
+  - For a fair comparison, the Cornucopia's design point should probably sit
+    where the crowd stands. That is **to be decided**.
+
 ---
 
 ## 3. File guide
@@ -419,7 +476,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/stream.py` | Exit speed from the flow rate, and the stream's path. | `run_step1.py`, the tests |
 | `src/population.py` | Draws a random crowd of users from the distributions in `config.py`, with a fixed seed. | `run_step2.py`, the tests |
 | `src/geometry.py` | Builds urinal profiles: a smooth curve through control points, the baseline bowl and the Cornucopia. | `run_step1.py`, the tests; later `ga.py` |
-| `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. | `run_step1.py`, the tests; later `ga.py` |
+| `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. Also finds the urinal's front edge, which users stand in front of. | `run_step1.py`, the tests; later `ga.py` |
 | `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
 | `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
 | `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
@@ -429,7 +486,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
-| `tests/test_step2.py` | 9 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything. | you, before trusting results |
+| `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `tests/test_step3.py` | Checks for the chromosome, the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
@@ -450,11 +507,13 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 
 ### `src/users.py`
 
-#### `make_user(inseam_height_cm, standing_distance_cm, flow_rate_l_per_min, aim_angle_deg)`
+#### `make_user(inseam_height_cm, distance_from_wall_cm, flow_rate_l_per_min, aim_angle_deg)`
 - **Does:** stores one user in a dictionary. It adds the stream's start point
   in metres: `exit_x_m` (distance from the wall) and `exit_z_m` (height).
-- **Inputs:** inseam height (cm), standing distance (cm), flow rate (L/min),
-  aim angle (degrees above horizontal, towards the wall; 180 = away from the wall).
+- **Inputs:** inseam height (cm), distance from the **wall** to the stream's
+  start (cm), flow rate (L/min), aim angle (degrees above horizontal, towards
+  the wall; 180 = away from the wall). For a crowd user, `evaluate_design()`
+  works out this distance as the urinal's front plus the standing distance.
 - **Output:** a dictionary.
 - **Why:** every later function needs the user's data in the same SI units.
 - **Physics/maths:** only a unit change, 1 cm = 0.01 m. The paper used inseam
@@ -496,9 +555,12 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 ### `src/population.py`
 
 #### `make_population(number_of_users, seed)`
-- **Does:** makes a list of random users. Each is a `make_user` dictionary,
-  with the **peak** flow rate in `flow_rate_l_per_min`, plus
-  `outlet_diameter_mm` and `aim_error_deg`.
+- **Does:** makes a list of random users. Each is a dictionary with
+  `inseam_height_cm`, `standing_distance_cm` (from the urinal's **front**),
+  the **peak** flow rate in `flow_rate_l_per_min`, `aim_angle_deg`,
+  `outlet_diameter_mm` and `aim_error_deg`. A crowd user has no exit point
+  yet: where they stand from the wall depends on the design, so
+  `evaluate_design()` places them.
 - **Inputs:** how many users; a seed (a whole number).
 - **Output:** a list of user dictionaries.
 - **Why:** one shape must suit a whole crowd. The seed makes the crowd the
@@ -564,7 +626,7 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 #### `cornucopia_profile()`
 - **Does:** traces the paper's Cornucopia wall, so that every horizontal
   stream from the design point meets it at 30 degrees.
-- **Inputs:** none (reads `CORNUCOPIA_*` and `STANDING_DISTANCE_CM` from `config.py`).
+- **Inputs:** none (reads `CORNUCOPIA_*` and `DESIGN_SOURCE_DISTANCE_CM` from `config.py`).
 - **Outputs:** arrays `x_m`, `z_m` (701 points, m), from the lip to the wall.
 - **Why:** it is the paper's answer to the problem, so the simulator must
   reproduce its 30 degrees. That is our validation.
@@ -656,6 +718,17 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   box x 0.29 to 0.30, z 0.79 to 0.80. The floor's box is x 0 to 5, z 0 to 0.
   0.79 ≤ 0 is false, so the floor is skipped for this piece.
 
+#### `urinal_front_m(profile_x_m)`
+- **Does:** finds how far the front of the urinal is from the wall: the
+  largest distance from the wall of any profile point.
+- **Input:** the profile's distances from the wall (array, m).
+- **Output:** the front edge's distance from the wall (m).
+- **Why:** users stand a distance in front of this edge, as real users stand
+  relative to the urinal in front of them.
+- **Maths:** the largest value in the array, found with a simple loop.
+- **Check by hand:** test `test_urinal_front_is_the_furthest_point`. For
+  x = 0.25, 0.30, 0.10, 0 the front is **0.30 m**, not the lip's 0.25 m.
+
 #### `simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)`
 - **Does:** finds the first surface the stream crosses (using
   `first_crossing`), then reports caught or missed.
@@ -692,7 +765,9 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Output:** a dictionary with `splash_fraction`, `miss_fraction`,
   `angles_deg` (every caught stream's angle) and `number_of_streams`.
 - **Why:** this is the score the GA will try to lower.
-- **Maths:** for each user and each dribble slice i:
+- **Maths:** first find the urinal's front with `urinal_front_m()`. Each user
+  stands at front + standing distance from the wall. Then, for each user and
+  each dribble slice i:
   - slice flow = peak flow × fraction_i; slice volume v_i = share_i (each user
     voids 1 unit);
   - simulate the stream; if caught, add v_i × relative_splash(angle) to the
@@ -893,6 +968,8 @@ and prints PASS or FAIL.
 | `test_scores_are_between_0_and_1` | 40 users on the bowl and the Cornucopia | both scores between 0 and 1; 200 streams each |
 | `test_same_seed_gives_same_scores` | the bowl scored twice on crowds with seed 3 | identical scores and angles |
 | `test_design_that_catches_nothing_misses_everything` | a urinal with its lip at 2 m | miss 1, splash 0, no angles |
+| `test_urinal_front_is_the_furthest_point` | x = 0.25, 0.30, 0.10, 0 | front 0.30 m |
+| `test_users_stand_in_front_of_the_urinal` | the bowl, then the same bowl 10 cm further from the wall, 40 users | same scores, because the users move with the front |
 
 ### `tests/test_step3.py`
 
@@ -1004,15 +1081,15 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 
 | Value | Placeholder | Why this number | Source |
 |---|---|---|---|
-| `STANDING_DISTANCE_CM` | 40 | only so the code runs | not sourced yet (the paper does not state it) |
-| `STANDING_DISTANCE_RANGE_CM` | 30 to 50 (uniform) | a spread around the 40 cm placeholder | not sourced yet |
+| `DESIGN_SOURCE_DISTANCE_CM` | 40 | only so the code runs; Step 1's users and the Cornucopia's design point, measured from the wall | not sourced yet (the paper does not state it) |
+| `STANDING_DISTANCE_RANGE_CM` | 30 to 50 (uniform), from the urinal's front | a spread around the 40 cm placeholder, first set when it was measured from the wall; may now be too far | not sourced yet |
 | `PEAK_FLOW_RANGE_L_PER_MIN` | 0.4 to 1.9 (uniform) | the ends are the paper's tested flow rates; the uniform spread is not sourced | not sourced yet |
 | `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
 | `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |
 | `DRIBBLE_VOLUME_SHARES` | 0.2 each | equal shares assume nothing about how long each slice lasts | not sourced yet |
 | `LIP_PROJECTION_RANGE_MM` | 100 to 350 | the top end matches the baseline bowl's placeholder depth | not sourced yet |
 | `TOP_HEIGHT_RANGE_MM` | 700 to 1300 | always above the lip, and above most stream start heights (0.74 to 0.99 m) | not sourced yet |
-| `MAX_PROTRUSION_MM` | 300 | keeps every design in front of the closest user in the crowd (30 cm) | not sourced yet |
+| `MAX_PROTRUSION_MM` | 300 | a limit on how far the urinal reaches into the room | not sourced yet |
 | `MIN_DRAIN_SLOPE_DEG` | 5 | only so the code runs | not sourced yet (a plumbing standard or urinal design guide) |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
@@ -1035,6 +1112,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
   acts directly as its weight in the scores.
 - **The outlet keeps its size as the flow falls.** So a dribble slice at 10%
   of the peak flow leaves at 10% of the peak speed.
+- **Users stand relative to the urinal's front edge.** Each crowd user's
+  standing distance is measured from the profile's furthest point from the
+  wall, so a deeper urinal moves the users back with it.
 - **The drain is at the lip end.** Liquid on the surface runs down to the
   lowest point of the profile, its lip end, where a drain or trough is
   assumed to sit.
@@ -1069,7 +1149,7 @@ The Step 2 tests run the same way:
 python -m tests.test_step2
 ```
 
-**Correct output:** nine `PASS` lines, then `9 of 9 tests passed` (about 5 seconds).
+**Correct output:** eleven `PASS` lines, then `11 of 11 tests passed` (about 5 seconds).
 
 The Step 3 tests:
 
@@ -1116,13 +1196,14 @@ python run_step2.py
 1. A warning listing 15 placeholder values and the placeholder splash model.
 2. `Crowd: 1000 users (seed 42), 5 dribble slices each`.
 3. A table with 2 rows. With the current placeholders: the bowl has
-   splash_fraction 0.5749 and miss_fraction 0.2448; the Cornucopia has 0.0756
-   and 0.5538. The `seconds` column depends on the computer.
+   splash_fraction 0.1063 and miss_fraction 0.8892, with 554 streams caught;
+   the Cornucopia has 0.0000 and 0.9962, with 19 caught. The `seconds` column
+   depends on the computer.
 4. `Saved plot to outputs\step2_scores.png`.
 
 The scores must be exactly the same on every run, because the seed is fixed.
 Only the times change. In the plot, the bowl's bars all sit right of the
-30 degree line; the Cornucopia has bars on both sides.
+30 degree line; the Cornucopia has only 19 hits, 18 of them at 30 degrees or less.
 
 **Correct `run_step1.py` output:**
 1. A warning listing 15 placeholder values and the placeholder splash model.
@@ -1245,9 +1326,14 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
 - **Q: Why divide splash by the total volume, not the caught volume?**
   A: Otherwise a design could lower its splash score by missing the hard
   streams. A missed stream counts as a miss instead.
+- **Q: Why is standing distance measured from the front of the urinal?**
+  A: Real users stand relative to the urinal's front edge, not the wall
+  behind it. Measured from the wall, a deeper urinal would bring users closer
+  to its lip, and could even put them inside it, which would make deep
+  designs look better for the wrong reason.
 - **Q: The Cornucopia has much lower splash than the bowl. Is it better?**
-  A: Not simply. It misses 55% of the volume against the bowl's 24%, and a
-  miss adds no splash. That is why we keep both scores, and the GA must weigh
+  A: Not simply. In Step 2d it missed 55% of the volume against the bowl's
+  24%, and a miss adds no splash. That is why we keep both scores, and the GA must weigh
   them together. With placeholder values, neither result is final.
 - **Q: How long does one design take to score?**
   A: About 10 s for the bowl and 30 s for the Cornucopia, for 5000 streams.

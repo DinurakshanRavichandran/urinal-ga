@@ -12,6 +12,10 @@ Two scores come out, both between 0 and 1, and lower is better for both:
 
 Assumption: every user voids the same total volume (1 unit), so each slice
 carries its share of 1 unit. Volume shares therefore act as weights.
+
+Where users stand: each user's standing distance is measured from the FRONT
+of the urinal (its furthest point from the wall), so every user stands the
+same distance in front of every design, however deep the design is.
 """
 
 import config
@@ -50,16 +54,23 @@ def evaluate_design(profile_x_m, profile_z_m, population):
     angles_deg = []
     number_of_streams = 0
 
+    # The front edge of this urinal, in cm from the wall. Every user stands
+    # their standing distance in front of it.
+    front_cm = simulator.urinal_front_m(profile_x_m) / config.CM_TO_M
+
     for user in population:
+        distance_from_wall_cm = front_cm + user["standing_distance_cm"]
+
         for slice_index in range(len(config.DRIBBLE_FLOW_FRACTIONS)):
             flow_fraction = config.DRIBBLE_FLOW_FRACTIONS[slice_index]
             volume = config.DRIBBLE_VOLUME_SHARES[slice_index]
 
-            # A copy of the user whose flow rate is this slice's share of
-            # their peak flow. Everything else about them stays the same.
+            # The user, placed in front of this urinal, with a flow rate that
+            # is this slice's share of their peak flow. Everything else about
+            # them stays the same.
             slice_flow_l_per_min = user["flow_rate_l_per_min"] * flow_fraction
             slice_user = users.make_user(user["inseam_height_cm"],
-                                         user["standing_distance_cm"],
+                                         distance_from_wall_cm,
                                          slice_flow_l_per_min,
                                          user["aim_angle_deg"])
 

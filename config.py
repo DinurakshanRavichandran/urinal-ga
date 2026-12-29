@@ -92,10 +92,15 @@ OUTLET_DIAMETER_RANGE_MM = (2.0, 10.5)
 # above. No single "true" diameter is used, because it varies between people.
 URETHRA_OUTLET_DIAMETERS_MM = [3.0, 5.0, 7.0]
 
-# Horizontal distance from the stream's exit point to the wall, in centimetres.
+# Step 1 only: horizontal distance from the WALL to the stream's exit point of
+# the fixed users, in centimetres. It is also the distance from the wall of the
+# Cornucopia's design source point (the point its curve is traced from), so in
+# Step 1 every stream starts exactly at that design point, as in the paper.
+# (The crowd in Step 2 onwards stands a distance from the urinal's FRONT
+# instead: see STANDING_DISTANCE_RANGE_CM.)
 # [TODO] PLACEHOLDER - NOT a sourced value. Find a sourced value
 # (e.g. from the paper or from standing-position studies).
-STANDING_DISTANCE_CM = 40.0
+DESIGN_SOURCE_DISTANCE_CM = 40.0
 
 # ---------------------------------------------------------------------------
 # Simulated crowd of users (Step 2, src/population.py)
@@ -117,8 +122,13 @@ INSEAM_HEIGHT_SD_CM = ((INSEAM_HEIGHT_95TH_CM - INSEAM_HEIGHT_5TH_CM)
                        / (2.0 * NORMAL_Z_AT_95TH_PERCENTILE))
 
 # Standing distance: uniform between these two values, in centimetres.
+# It is measured from the FRONT of the urinal (the point of the profile that
+# sticks out furthest from the wall, normally the lip) to the stream's exit
+# point, not from the wall. Real users stand relative to the urinal's front
+# edge, so a deeper urinal does not bring them closer to its lip.
+# [CHOICE] measuring from the front (see docs/DECISIONS.md, D18).
 # [TODO] PLACEHOLDER - NOT a sourced range. Only spread around the
-# STANDING_DISTANCE_CM placeholder (40 cm) so the code can run.
+# DESIGN_SOURCE_DISTANCE_CM placeholder (40 cm) so the code can run.
 STANDING_DISTANCE_RANGE_CM = (30.0, 50.0)
 
 # Peak flow rate: uniform between these two values, in litres per minute.
@@ -238,9 +248,10 @@ GENE_UPPER_BOUNDS = [LIP_HEIGHT_RANGE_MM[1], LIP_PROJECTION_RANGE_MM[1], TOP_HEI
 # ---------------------------------------------------------------------------
 
 # Largest distance any part of the urinal may stick out from the wall, in mm.
-# [TODO] PLACEHOLDER - NOT sourced. 300 mm keeps every design in front of the
-# closest user in the crowd (STANDING_DISTANCE_RANGE_CM starts at 30 cm), so
-# no simulated user stands inside the urinal.
+# [TODO] PLACEHOLDER - NOT sourced. A limit on how far the urinal reaches into
+# the room. (Users now stand a distance from the urinal's front, so this limit
+# is no longer needed to keep them out of the urinal.) Find a source, e.g. a
+# building guide on how far fittings may project.
 MAX_PROTRUSION_MM = 300.0
 
 # Smallest slope (angle above horizontal) any part of the surface may have,
@@ -286,7 +297,7 @@ CROWD_CHECK_SEED = 7
 # Using it as the single design point is this project's choice.
 CORNUCOPIA_DESIGN_HEIGHT_CM = INSEAM_HEIGHT_50TH_CM
 
-# The design source point stands STANDING_DISTANCE_CM from the wall (a TODO above).
+# The design source point stands DESIGN_SOURCE_DISTANCE_CM from the wall (a TODO above).
 
 # Start of the curve (its lip), measured from the design source point:
 # horizontal distance towards the wall, and drop below the source, in cm.
@@ -337,7 +348,7 @@ MINUTES_TO_S = 60.0
 # ---------------------------------------------------------------------------
 
 TODO_VALUES = [
-    "STANDING_DISTANCE_CM",
+    "DESIGN_SOURCE_DISTANCE_CM",
     "STANDING_DISTANCE_RANGE_CM",
     "PEAK_FLOW_RANGE_L_PER_MIN",
     "AIM_ERROR_SD_DEG",

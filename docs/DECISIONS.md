@@ -182,11 +182,12 @@ file says *why* each choice was made.
     (standing distance from 30 cm). Without it, users could "stand inside"
     a deep urinal, which would catch everything for the wrong reason.
 - **Evidence:** all 121 invalid designs of 500 random ones bulged past
-  300 mm. **Open issue:** the standing distance is measured from the wall,
-  not from the lip, so deeper designs bring the user closer to the lip than a
-  real user would stand. Measuring it from the lip is **to be decided**. Note
-  that the Step 1 baseline bowl (350 mm deep, a placeholder) would itself
-  break this limit.
+  300 mm. Note that the Step 1 baseline bowl (350 mm deep, a placeholder)
+  would itself break this limit.
+- **Update (D18):** standing distance is now measured from the urinal's
+  front, so users can no longer stand inside a deep urinal. The second reason
+  above no longer applies; the limit now only stops a design reaching too far
+  into the room. Whether it is still needed is **to be decided**.
 
 ## D15. Latin hypercube sampling, then reject invalid designs
 
@@ -239,3 +240,31 @@ file says *why* each choice was made.
   Whether 300 is still enough to separate the very similar designs found late
   in a GA run is **to be tested**. Whether 100 would also be enough was not
   tested.
+
+## D18. Measure standing distance from the urinal's front, not the wall
+
+- **Chosen:** each crowd user stands `standing_distance_cm` in front of the
+  urinal's front edge: the profile point furthest from the wall
+  (`simulator.urinal_front_m()`). Their distance from the wall is front +
+  standing distance, worked out for each design in `evaluate_design()`.
+- **Alternatives:**
+  - keep measuring from the wall;
+  - measure from the lip point itself (the same for our designs, whose lip is
+    their furthest point, but not for a profile that bulges past its lip).
+- **Reason:** real users stand relative to the urinal's front edge. Measured
+  from the wall, a deeper urinal brought users closer to its lip, and users at
+  30 to 35 cm stood inside the 350 mm deep baselines.
+- **Kept from the wall:** Step 1's fixed users (`DESIGN_SOURCE_DISTANCE_CM`,
+  renamed from `STANDING_DISTANCE_CM`), because the paper's check needs their
+  streams to start at the Cornucopia's design source point.
+- **Evidence:**
+  - Step 1's output is unchanged.
+  - Test `test_users_stand_in_front_of_the_urinal`: moving the bowl 10 cm out
+    from the wall gives the same scores.
+  - On 1000 users, the bowl's miss fraction rose from 0.245 to 0.889, and the
+    Cornucopia's from 0.554 to 0.996. Most streams now fall to the floor before
+    reaching the lip.
+- **Open:** the 30 to 50 cm range was set around a distance from the wall.
+  Measured from the front it may be much too far; a sourced range is **to be
+  found**. The Cornucopia's design point (5 cm in front of its lip) no longer
+  matches where the crowd stands; whether to re-trace it is **to be decided**.

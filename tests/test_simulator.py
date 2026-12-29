@@ -96,8 +96,8 @@ def test_cornucopia_hit_at_30_degrees_from_design_point():
     # Different speeds follow different parabolas and land on different
     # parts of the curve, but all should meet it at the critical angle.
     for outlet_diameter_mm in [3.0, 5.0]:
-        user = users.make_user(config.CORNUCOPIA_DESIGN_HEIGHT_CM, config.STANDING_DISTANCE_CM,
-                               0.7, 0.0)
+        user = users.make_user(config.CORNUCOPIA_DESIGN_HEIGHT_CM,
+                               config.DESIGN_SOURCE_DISTANCE_CM, 0.7, 0.0)
         stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm)
         result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
         assert result["result"] == "caught"
@@ -146,7 +146,7 @@ def test_fast_first_crossing_matches_brute_force():
     for profile in profiles:
         surfaces = simulator.build_surfaces(profile[0], profile[1])
         for case in cases:
-            user = users.make_user(case[0], config.STANDING_DISTANCE_CM, case[1], case[2])
+            user = users.make_user(case[0], config.DESIGN_SOURCE_DISTANCE_CM, case[1], case[2])
             stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm=5.0)
             fast = simulator.first_crossing(stream_x_m, stream_z_m, surfaces)
             slow = first_crossing_brute_force(stream_x_m, stream_z_m, surfaces)

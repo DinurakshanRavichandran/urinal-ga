@@ -696,6 +696,45 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   - `check_crowd_size.py` has not been run with aiming; its expected numbers
     in section 6 are from Step 3h.
 
+### Step 3n: Aiming with the projectile formula instead of a search (2026-12-30)
+
+- **What we did:**
+  - New function `aiming.aim_by_formula()`. It works out, in one step, the
+    launch angle that sends the peak-flow stream exactly through the target:
+    tan θ = (v² − √(v⁴ − g(g x² + 2 y v²))) / (g x), with the minus sign (the
+    flatter shot).
+  - If the number under the square root is negative, the target is out of
+    reach: the user aims at 45 degrees and the stream misses naturally.
+    The angle is clipped to −60 to +60 degrees.
+  - The old loop is kept as `aim_by_search()`, for testing only.
+  - `evaluate_design()` uses the formula, and also counts the users who are
+    out of reach.
+  - 3 new tests: a hand check, an out-of-reach case, and the formula against
+    the search on 150 users.
+- **Why:** the search tried 121 angles per user, which made one design take
+  about 15 s. The formula needs one calculation.
+- **Output (150 users: the first 30 of the crowd on the bowl, the crowd
+  Cornucopia and 3 random designs, in `test_formula_agrees_with_search`):**
+  - **93 of 150 are out of reach.** Their peak stream is too slow to reach
+    the middle of the inner wall at any angle. Here the formula and the
+    search differ by design: the formula aims at 45 degrees, while the search
+    kept the angle landing closest to the target.
+  - 21 are in reach, but the flat shot hits the surface before the target,
+    e.g. where the inner wall bulges out in front of it, or the lip. The
+    search then finds another angle; the formula does not look.
+  - 36 have a clear path. For all of them the search agrees with the formula
+    within 1 degree, or with the other exact answer, the high lob (in a check
+    on other designs, 7 of 43 such users had the search pick the lob, landing
+    within 2 mm of the target either way).
+  - So the two methods agree only where the formula's assumptions hold. **The
+    test asserts that, not that all 150 agree.**
+- **Uncertain:**
+  - 45 degrees gives the longest throw on **level** ground. For a target
+    below the outlet the longest throw towards it is at a lower angle
+    (45 degrees plus half the target's angle above horizontal, which is
+    negative). This matters because more than half the users are out of reach.
+  - The formula ignores what lies in front of the target; the search does not.
+
 ---
 
 ## 3. File guide
@@ -720,7 +759,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
-| `tests/test_aiming.py` | 4 checks of the aiming: the target point, a stream landing near it, the coarse search, one angle for all slices. | you, before trusting results |
+| `tests/test_aiming.py` | 7 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, one angle for all slices. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
@@ -1047,9 +1086,39 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Maths:** `first_crossing()` gives the piece and the fraction s along it;
   the landing point is start + s × (end − start).
 
-#### `best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, surfaces, target_x_m, target_z_m, time_step_s)`
-- **Does:** tries every launch angle from −60 to +60 degrees in 1 degree
-  steps and returns the one whose peak-flow stream lands closest to the target.
+#### `aim_by_formula(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, target_x_m, target_z_m)`
+- **Does:** works out the launch angle that sends the peak-flow stream exactly
+  through the target, with the projectile formula. This is what
+  `evaluate_design()` uses.
+- **Inputs:** the user's height (cm), place from the wall (cm), peak flow
+  (L/min) and outlet (mm); the target (m).
+- **Outputs:** the angle (degrees above horizontal, before aim error); True
+  if the target is in reach, False if not.
+- **Why:** one calculation instead of 121 simulated streams.
+- **Physics/maths:**
+  - A stream at speed v and angle θ follows y = x tan θ − g x² / (2 v² cos² θ),
+    with x the distance travelled towards the wall and y the height gained.
+  - Putting in the target (x, y) and using 1 / cos² θ = 1 + tan² θ gives a
+    quadratic in tan θ, with the answers
+    tan θ = (v² ∓ √(v⁴ − g(g x² + 2 y v²))) / (g x).
+  - We use the **minus** sign: the flatter shot. Plus is a high lob.
+  - Here x = (distance from the wall − target's x), always positive, and
+    y = target height − outlet height, negative when the target is below.
+  - Negative under the root: no angle reaches the target. We use 45 degrees
+    and let the stream miss. Then clip to −60 to +60 degrees.
+- **Check by hand:** test `test_formula_hits_target_by_hand`. v = 2 m/s,
+  x = 0.30 m, y = −0.20 m:
+  - v² = 4, v⁴ = 16; g x² = 9.81 × 0.09 = 0.8829; 2 y v² = −1.6.
+  - Under the root: 16 − 9.81 × (0.8829 − 1.6) = 16 + 7.035 = 23.035;
+    √23.035 = 4.7995.
+  - tan θ = (4 − 4.7995) / (9.81 × 0.30) = −0.7995 / 2.943 = −0.2717, so
+    θ = **−15.20 degrees** (slightly downwards). The simulated stream then
+    passes within 1 mm of the target.
+
+#### `aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, surfaces, target_x_m, target_z_m, time_step_s)`
+- **Does:** FOR TESTING ONLY. Tries every launch angle from −60 to +60
+  degrees in 1 degree steps and returns the one whose peak-flow stream lands
+  closest to the target.
 - **Inputs:** the user's height, place, peak flow and outlet; the design's
   surfaces; the target; the search's time step (default 0.005 s).
 - **Output:** the best angle (degrees above horizontal), before aim error.
@@ -1084,7 +1153,7 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Maths:** first find the urinal's front with `urinal_front_m()`, and the
   target with `aim_target_point()`. Each user stands at front + standing
   distance from the wall, and aims at best angle + aim error
-  (`best_aim_angle_deg()`). Then, for each user and each dribble slice i
+  (`aim_by_formula()`). Then, for each user and each dribble slice i
   (`slice_users()`, all at that one angle):
   - slice flow = peak flow × fraction_i; slice volume v_i = share_i (each user
     voids 1 unit);
@@ -1305,6 +1374,9 @@ and prints PASS or FAIL.
 | `test_target_is_middle_of_straight_slope` | the slope from (0.25, 0.30) to (0, 0.90) | target (0.125, 0.60) |
 | `test_aimed_stream_lands_near_target` | 86.6 cm, 20 cm in front of the lip, 1.9 L/min through 3 mm | caught, within 2 cm of the target |
 | `test_coarse_search_finds_same_angle_as_fine` | 3 users, search with 0.005 s and with 0.0005 s | the same angle |
+| `test_formula_hits_target_by_hand` | 2 m/s, target 0.30 m ahead, 0.20 m below | −15.20 degrees, in reach; the stream passes within 1 mm of the target |
+| `test_out_of_reach_uses_45_degrees` | 0.4 L/min through 7 mm (0.17 m/s), target 0.30 m away | out of reach, 45 degrees |
+| `test_formula_agrees_with_search` | 150 users (30 on each of 5 profiles) | where the flat shot lands on the target, the search agrees with it or with the lob within 1 degree; prints 93 out of reach, 21 blocked, 36 clear |
 | `test_dribble_slices_share_one_angle` | peak 1.0 L/min at 12 degrees | 5 slices, all at 12 degrees, flows 1.0 × each fraction |
 
 ### `tests/test_step3.py`
@@ -1417,7 +1489,8 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `CORNUCOPIA_CROWD_START_DISTANCE_CM` = 20 | the crowd Cornucopia's design point, in front of its lip | our choice: the median of the standing distance range (10 + 30) / 2 |
 | `CORNUCOPIA_CROWD_START_DROP_CM` = 24 | the crowd Cornucopia's lip drop below its source | our choice: 6 × 20 / 5, so the curve keeps the Step 1 shape; inherits the Step 1 TODO |
 | `CORNUCOPIA_LIP_DISTANCE_CM` = 35 | how far both Cornucopias' lips stick out | our choice: the Step 1 value, 40 − 5 |
-| `AIM_SEARCH_MIN_DEG` = −60, `AIM_SEARCH_MAX_DEG` = 60 | the launch angles a user may choose | our choice: wide enough for fast streams aimed down and slow streams aimed up |
+| `AIM_MIN_DEG` = −60, `AIM_MAX_DEG` = 60 | the launch angles a user may choose; the formula's angle is clipped to them | our choice: wide enough for fast streams aimed down and slow streams aimed up |
+| `AIM_OUT_OF_REACH_DEG` = 45 | the angle used when the target is out of reach | physics: the longest throw on level ground (not exactly the longest towards a lower target) |
 | `AIM_SEARCH_STEP_DEG` = 1 | gap between angles tried | numerical: small next to the 5 degree aim error |
 | `AIM_SEARCH_TIME_STEP_S` = 0.005 | time step of the aim search's streams only | numerical: 10 times faster; a straight piece stays within 0.03 mm of the curve; checked by a test |
 
@@ -1512,7 +1585,9 @@ The aiming tests:
 python -m tests.test_aiming
 ```
 
-**Correct output:** four `PASS` lines, then `4 of 4 tests passed`.
+**Correct output:** seven `PASS` lines (the formula test also prints
+`150 users: 93 out of reach, 21 blocked before the target, 36 clear`), then
+`7 of 7 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 14 minutes, including about 1 minute to make the designs):
@@ -1601,9 +1676,10 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
 - **Q: What does the simulation ignore?**
   A: Air drag, the stream breaking into drops, and sideways aim.
 - **Q: How do users aim?**
-  A: For each design, each user tries launch angles from −60 to +60 degrees
-  and keeps the one that lands his peak flow closest to the middle of the
-  inner wall. His random aim error is added. The dribble leaves at the same
+  A: For each design, each user launches his peak flow at the angle that
+  passes exactly through the middle of the inner wall, from the projectile
+  formula (the flatter of its two answers). If the stream is too slow to get
+  there, he aims at 45 degrees and misses. His random aim error is added. The dribble leaves at the same
   angle but slower, because a man cannot re-aim it, so the dribble falls short.
 - **Q: Why does Step 1 not aim?**
   A: Step 1 checks the simulator against the paper, which uses horizontal
@@ -1700,9 +1776,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   24%, and a miss adds no splash. That is why we keep both scores, and the GA must weigh
   them together. With placeholder values, neither result is final.
 - **Q: How long does one design take to score?**
-  A: With aiming, about 15 s for a design on 300 users, because each user
-  tries 121 launch angles before the 5 slices are scored. A GA testing
-  thousands of designs would take days, which is why we plan an ML surrogate.
+  A: With aiming by the projectile formula, see Step 3o. (With the old
+  angle search it was about 15 s on 300 users.) A GA testing thousands of
+  designs would still take many hours, which is why we plan an ML surrogate.
 
 ### Chromosome and constraints (Step 3)
 - **Q: Why a real-coded GA and not binary?**

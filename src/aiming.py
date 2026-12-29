@@ -2,18 +2,18 @@
 aiming.py - how a crowd user aims at a urinal.
 
 A real user does not just let the stream leave horizontally: he points it at
-the urinal. We model this simply. For each design, each user picks the launch
-angle that lands his PEAK-flow stream closest to a target point inside the
-urinal (config.AIM_TARGET_FRACTION along the inner surface; 0.5 is the middle
-of the inner wall). His random aim error is then added on top.
+the urinal. We model this simply. For each design, each user launches his
+PEAK-flow stream at the angle that passes exactly through a target point
+inside the urinal (config.AIM_TARGET_FRACTION along the inner surface; 0.5 is
+the middle of the inner wall). The angle comes from the projectile formula
+(aim_by_formula). His random aim error is then added on top.
 
 As the flow falls to a dribble, the user cannot re-aim it: every dribble slice
 leaves at the SAME angle, but at its own lower speed, so the weaker slices
 fall shorter. (This is done in evaluate.py.)
 
-The search is a simple loop over angles from config.AIM_SEARCH_MIN_DEG to
-config.AIM_SEARCH_MAX_DEG in steps of config.AIM_SEARCH_STEP_DEG. Its streams
-use a coarser time step (config.AIM_SEARCH_TIME_STEP_S) to save time.
+aim_by_search() is the older, slower way: a loop over angles that keeps the
+one landing closest to the target. It is kept only to test the formula.
 
 Step 1 does not use this file: it keeps the paper's horizontal launch.
 """
@@ -88,11 +88,82 @@ def landing_point(user, outlet_diameter_mm, surfaces, time_step_s, boxes=None):
     return landing_x_m, landing_z_m
 
 
-def best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
-                       outlet_diameter_mm, surfaces, target_x_m, target_z_m,
-                       time_step_s=config.AIM_SEARCH_TIME_STEP_S):
+def aim_by_formula(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
+                   outlet_diameter_mm, target_x_m, target_z_m):
     """
-    The launch angle that lands a user's peak-flow stream closest to the target.
+    The launch angle that sends a user's peak-flow stream exactly through the
+    target point, from the projectile formula.
+
+    The formula: a stream leaving at speed v and angle theta follows
+        y = x * tan(theta) - g * x^2 / (2 * v^2 * cos(theta)^2),
+    where x is the horizontal distance travelled and y the height gained.
+    Asking it to pass through the target (x, y) and solving for tan(theta)
+    gives a quadratic with two answers:
+        tan(theta) = (v^2 -/+ sqrt(v^4 - g * (g * x^2 + 2 * y * v^2))) / (g * x)
+    The minus sign gives the flatter shot (the plus sign a high lob). We use
+    minus: it is the natural way to aim, and it arrives sooner, so it is less
+    likely to hit something else first.
+
+    If the number under the square root is negative, no angle reaches the
+    target: the stream is too slow. The user then aims at
+    config.AIM_OUT_OF_REACH_DEG (45 degrees, the longest throw) and the
+    stream misses naturally. The angle is finally clipped to the allowed range
+    config.AIM_MIN_DEG to config.AIM_MAX_DEG.
+
+    The formula ignores what the stream might hit on the way (e.g. the lip).
+    The simulator still finds where it really lands.
+
+    Inputs:
+        inseam_height_cm       - the user's inseam height (stream start height), in cm.
+        distance_from_wall_cm  - where the user stands, from the wall, in cm.
+        peak_flow_l_per_min    - the user's peak flow rate, in L/min.
+        outlet_diameter_mm     - the user's outlet diameter, in mm.
+        target_x_m, target_z_m - the target point (aim_target_point()), in metres.
+    Outputs:
+        angle_deg   - the launch angle, in degrees above horizontal (before aim error).
+        in_reach    - True if the formula found an angle, False if the target
+                      is out of reach.
+    """
+    speed_m_per_s = stream.exit_speed_m_per_s(peak_flow_l_per_min, outlet_diameter_mm)
+    g = config.GRAVITY_M_PER_S2
+
+    # Horizontal distance to the target (towards the wall, so positive), and
+    # the target's height above the outlet (negative if below), in metres.
+    x_m = distance_from_wall_cm * config.CM_TO_M - target_x_m
+    y_m = target_z_m - inseam_height_cm * config.CM_TO_M
+
+    # The user always stands in front of the urinal, so x is positive. Just in
+    # case it is not, fall back to the paper's horizontal launch.
+    if x_m <= 0.0:
+        return config.AIM_ANGLE_DEG, False
+
+    # The number under the square root. Negative = the target is out of reach.
+    v2 = speed_m_per_s * speed_m_per_s
+    under_root = v2 * v2 - g * (g * x_m * x_m + 2.0 * y_m * v2)
+    if under_root < 0.0:
+        angle_deg = config.AIM_OUT_OF_REACH_DEG
+        in_reach = False
+    else:
+        tan_theta = (v2 - math.sqrt(under_root)) / (g * x_m)
+        angle_deg = math.degrees(math.atan(tan_theta))
+        in_reach = True
+
+    # Keep the angle inside the allowed range.
+    if angle_deg < config.AIM_MIN_DEG:
+        angle_deg = config.AIM_MIN_DEG
+    if angle_deg > config.AIM_MAX_DEG:
+        angle_deg = config.AIM_MAX_DEG
+    return angle_deg, in_reach
+
+
+def aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
+                  outlet_diameter_mm, surfaces, target_x_m, target_z_m,
+                  time_step_s=config.AIM_SEARCH_TIME_STEP_S):
+    """
+    FOR TESTING ONLY. The launch angle that lands a user's peak-flow stream
+    closest to the target, found by trying every angle from config.AIM_MIN_DEG
+    to config.AIM_MAX_DEG in steps of config.AIM_SEARCH_STEP_DEG. Much slower
+    than aim_by_formula(); used to check it.
 
     Inputs:
         inseam_height_cm      - the user's inseam height (stream start height), in cm.
@@ -106,7 +177,7 @@ def best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_
         the best angle, in degrees above horizontal (before any aim error).
         If two angles land equally close, the lower one is kept.
     """
-    number_of_angles = int(round((config.AIM_SEARCH_MAX_DEG - config.AIM_SEARCH_MIN_DEG)
+    number_of_angles = int(round((config.AIM_MAX_DEG - config.AIM_MIN_DEG)
                                  / config.AIM_SEARCH_STEP_DEG)) + 1
     best_angle_deg = None
     best_distance_m = None
@@ -116,7 +187,7 @@ def best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_
 
     # Try every angle in turn; keep the one whose landing point is closest.
     for angle_number in range(number_of_angles):
-        angle_deg = config.AIM_SEARCH_MIN_DEG + angle_number * config.AIM_SEARCH_STEP_DEG
+        angle_deg = config.AIM_MIN_DEG + angle_number * config.AIM_SEARCH_STEP_DEG
         user = users.make_user(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, angle_deg)
         landing_x_m, landing_z_m = landing_point(user, outlet_diameter_mm, surfaces, time_step_s, boxes)
         if landing_x_m is None:

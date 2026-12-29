@@ -363,22 +363,33 @@ file says *why* each choice was made.
 
 ## D22. Crowd users aim their peak flow at the middle of the inner wall
 
-- **Chosen:** for each design, each crowd user picks the launch angle (−60 to
-  +60 degrees, 1 degree steps) that lands his peak-flow stream closest to a
-  target halfway along the inner surface (`AIM_TARGET_FRACTION` = 0.5,
-  placeholder). His random aim error is added. All dribble slices leave at
+- **Chosen:** for each design, each crowd user launches his peak-flow stream
+  at the angle that passes exactly through a target halfway along the inner
+  surface (`AIM_TARGET_FRACTION` = 0.5, placeholder), from the projectile
+  formula tan θ = (v² − √(v⁴ − g(g x² + 2 y v²))) / (g x), the flatter of its
+  two answers. If the target is out of reach (negative under the root) he aims
+  at 45 degrees and the stream misses naturally. The angle is clipped to −60
+  to +60 degrees. His random aim error is added. All dribble slices leave at
   that same angle at their own lower speed. Step 1 keeps the paper's
   horizontal launch.
+- **History:** first done with a 1 degree search over angles, keeping the one
+  landing closest to the target (`aim_by_search()`, now kept for testing
+  only). Replaced by the formula because the search made scoring about 5
+  times slower (15 s per design on 300 users).
 - **Alternatives:**
   - horizontal launch for everyone (the paper's model, used until now);
   - re-aim every dribble slice (a man cannot do this);
   - aim straight at the target (ignores that the stream falls);
-  - a faster search: coarse then fine angles, or the projectile formula for
-    the angle through a point (the formula ignores what the stream hits first).
+  - the 1 degree search (the first version): it also handles a target hidden
+    behind a bulge, but needs 121 streams per user;
+  - the high lob (plus sign): an unnatural way to aim, and in the air longer,
+    so more likely to hit something else first;
+  - for out-of-reach users, the angle of longest throw towards the target
+    (45 degrees plus half the target's angle above horizontal) instead of 45.
 - **Reason:** real users point the stream at the urinal; with a horizontal
-  launch, many slow streams never reached any design. A plain loop over
-  angles is simple to check and always finds the best angle to within 1
-  degree, which is small next to the 5 degree aim error.
+  launch, many slow streams never reached any design. The formula is exact
+  for a stream in free flight, needs one calculation, and is easy to check by
+  hand.
 - **Search time step:** the search's streams use 0.005 s instead of 0.0005 s
   (10 times faster). A straight piece then stays within 0.03 mm of the curve.
   The same angle was found for 148 of 150 users on 5 designs; the other 2
@@ -387,6 +398,16 @@ file says *why* each choice was made.
   per user, and the stream is computed with numpy arrays instead of a loop.
   Scores, angles and stream points were checked to be exactly the same; the
   time fell by 2.2 times.
+- **Formula against search** (test `test_formula_agrees_with_search`, 150
+  users on 5 profiles): 93 out of reach (the methods differ by design), 21 in
+  reach but blocked before the target (the formula does not look; the search
+  finds another angle), 36 with a clear path, where the search agrees with
+  the formula, or with the lob, within 1 degree. The hand check
+  `test_formula_hits_target_by_hand` gives −15.20 degrees, and that stream
+  passes within 1 mm of the target.
+- **Open:** more than half the users are out of reach of the middle of the
+  inner wall, so the out-of-reach rule (45 degrees) matters a lot; whether
+  the longest-throw angle towards the target is better is **to be tested**.
 - **Evidence:** test `test_aimed_stream_lands_near_target` (within 2 cm).
   On the example design, 78% of peak streams are caught against 38% to 0% of
   the weaker slices. The target point, and whether men aim like this, are

@@ -17,9 +17,9 @@ Where users stand: each user's standing distance is measured from the FRONT
 of the urinal (its furthest point from the wall), so every user stands the
 same distance in front of every design, however deep the design is.
 
-How users aim (src/aiming.py): for each design, each user picks the launch
-angle that lands his PEAK-flow stream closest to a target inside the urinal,
-and his aim error is added on top. Every dribble slice leaves at that SAME
+How users aim (src/aiming.py): for each design, each user launches his
+PEAK-flow stream at the angle that passes through a target inside the urinal
+(projectile formula), and his aim error is added on top. Every dribble slice leaves at that SAME
 angle, but at its own lower speed: a user cannot re-aim the dribble.
 """
 
@@ -82,6 +82,8 @@ def evaluate_design(profile_x_m, profile_z_m, population):
                                   stream, in degrees (for plots).
             "aim_angles_deg"    - list of every user's launch angle (best aim
                                   plus aim error), in degrees.
+            "number_out_of_reach" - how many users' peak streams could not
+                                  reach the target at any angle.
             "number_of_streams" - how many streams were simulated.
     """
     total_volume = 0.0
@@ -89,25 +91,27 @@ def evaluate_design(profile_x_m, profile_z_m, population):
     splash_volume = 0.0
     angles_deg = []
     aim_angles_deg = []
+    number_out_of_reach = 0
     number_of_streams = 0
 
     # The front edge of this urinal, in cm from the wall. Every user stands
     # their standing distance in front of it.
     front_cm = simulator.urinal_front_m(profile_x_m) / config.CM_TO_M
 
-    # What the users aim at, and the surfaces used by the aim search (built
-    # once here, not once per angle).
+    # What the users aim at.
     target_x_m, target_z_m = aiming.aim_target_point(profile_x_m, profile_z_m)
-    surfaces = simulator.build_surfaces(profile_x_m, profile_z_m)
 
     for user in population:
         distance_from_wall_cm = front_cm + user["standing_distance_cm"]
 
         # Aim the peak flow at the target, then add this user's aim error.
-        best_angle_deg = aiming.best_aim_angle_deg(user["inseam_height_cm"], distance_from_wall_cm,
-                                                   user["flow_rate_l_per_min"],
-                                                   user["outlet_diameter_mm"], surfaces,
-                                                   target_x_m, target_z_m)
+        best_angle_deg, in_reach = aiming.aim_by_formula(user["inseam_height_cm"],
+                                                         distance_from_wall_cm,
+                                                         user["flow_rate_l_per_min"],
+                                                         user["outlet_diameter_mm"],
+                                                         target_x_m, target_z_m)
+        if not in_reach:
+            number_out_of_reach = number_out_of_reach + 1
         aim_angle_deg = best_angle_deg + user["aim_error_deg"]
         aim_angles_deg.append(aim_angle_deg)
 
@@ -133,6 +137,7 @@ def evaluate_design(profile_x_m, profile_z_m, population):
         "miss_fraction": missed_volume / total_volume,
         "angles_deg": angles_deg,
         "aim_angles_deg": aim_angles_deg,
+        "number_out_of_reach": number_out_of_reach,
         "number_of_streams": number_of_streams,
     }
     return scores

@@ -150,32 +150,36 @@ POPULATION_OUTLET_DIAMETER_RANGE_MM = (3.0, 7.0)
 # aim varies in the vertical plane.
 AIM_ERROR_SD_DEG = 5.0
 
-# Aiming (Step 3l, src/aiming.py). Each crowd user aims: for each design, they
-# pick the launch angle that lands their PEAK-flow stream closest to a target
-# point inside the urinal, then their aim error is added. Step 1 does not aim:
-# it keeps the paper's horizontal launch (AIM_ANGLE_DEG).
+# Aiming (src/aiming.py). Each crowd user aims: for each design, they launch
+# their PEAK-flow stream at the angle that passes exactly through a target
+# point inside the urinal (worked out with the projectile formula), then their
+# aim error is added. Step 1 does not aim: it keeps the paper's horizontal
+# launch (AIM_ANGLE_DEG).
 #
 # Where the target is: this fraction of the way along the urinal's inner
 # surface, measured from the lip to where the surface meets the wall.
 # [TODO] PLACEHOLDER - NOT sourced. 0.5 = the middle of the inner wall.
 AIM_TARGET_FRACTION = 0.5
 
-# Launch angles tried, in degrees above horizontal (negative = downwards).
+# Allowed launch angles, in degrees above horizontal (negative = downwards).
+# The formula's angle is clipped to this range.
 # [CHOICE] wide enough for a fast stream aimed down at a close target, and for
 # a slow stream aimed up to reach as far as it can.
-AIM_SEARCH_MIN_DEG = -60.0
-AIM_SEARCH_MAX_DEG = 60.0
+AIM_MIN_DEG = -60.0
+AIM_MAX_DEG = 60.0
 
-# Gap between two angles tried, in degrees. [NUMERICAL] small compared with
-# the aim error (standard deviation AIM_ERROR_SD_DEG = 5 degrees).
+# Angle used when the target is out of reach (the stream is too slow to get
+# there at any angle), in degrees. [PHYSICS] 45 degrees gives the longest
+# throw on level ground; the stream is then left to miss naturally.
+AIM_OUT_OF_REACH_DEG = 45.0
+
+# The old search (aiming.aim_by_search), kept ONLY to test the formula.
+# Gap between two angles tried, in degrees. [NUMERICAL]
 AIM_SEARCH_STEP_DEG = 1.0
 
-# Time step of the streams used ONLY to find the aim, in seconds.
-# [NUMERICAL] 10 times TIME_STEP_S, so the search is about 10 times faster.
-# Over 0.005 s the stream bends so little that a straight piece is within
-# about 0.03 mm of it (g * t^2 / 8), so the landing point barely changes. The
-# scores themselves still use TIME_STEP_S. tests/test_aiming.py checks that
-# the angles found are the same.
+# Time step of the search's streams, in seconds. [NUMERICAL] 10 times
+# TIME_STEP_S: over 0.005 s a straight piece is within about 0.03 mm of the
+# curve (g * t^2 / 8), so the landing point barely changes.
 AIM_SEARCH_TIME_STEP_S = 0.005
 
 # Number of users in the crowd, and the seed of the random number generator.

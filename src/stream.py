@@ -47,7 +47,8 @@ def stream_trajectory(user, outlet_diameter_mm, time_step_s=config.TIME_STEP_S):
                              (one of config.URETHRA_OUTLET_DIAMETERS_MM).
         time_step_s        - time between two points, in seconds. Normally
                              config.TIME_STEP_S; the aim search uses the
-                             coarser config.AIM_SEARCH_TIME_STEP_S.
+                             coarser config.AIM_SEARCH_TIME_STEP_S
+                             (aiming.aim_by_search, for testing).
 
     Outputs:
         x_m - numpy array of horizontal distances from the wall, in metres.

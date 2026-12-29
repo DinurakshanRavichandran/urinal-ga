@@ -1111,9 +1111,9 @@ and prints PASS or FAIL.
     tell designs apart.
   - Spearman rank correlation: put the designs in order by each crowd's
     score, and correlate the two orders. 1 means exactly the same order.
-- **Check by hand:** design 15 has splash 0.4195 on 300 users and 0.4083 on
-  1000 users: a difference of **0.0112**, the largest of the 20. 0.0112 ÷ 0.1198
-  = **0.093**.
+- **Check by hand:** design 11 has splash 0.0834 on 300 users and 0.0786 on
+  1000 users: a difference of **0.0048**, the largest of the 20. 0.0048 ÷ 0.0245
+  = **0.196** (the script prints 0.194, from the unrounded numbers).
 
 `src/ga.py` and `src/surrogate.py` have no functions yet.
 
@@ -1258,9 +1258,9 @@ python check_crowd_size.py
 ```
 
 **Correct output:** a 20-row table, then for `splash_fraction` a largest
-difference of 0.0112 and a rank correlation of 1.0, and for `miss_fraction`
-0.0109 and 0.9985. These numbers must be the same on every run (fixed seeds);
-only the time changes.
+difference of 0.0048 and a rank correlation of 0.997, and for `miss_fraction`
+0.0085 and 0.9992 (about 4 minutes). These numbers must be the same on every
+run (fixed seeds); only the time changes.
 
 **Correct output:** the placeholder warning, then
 `2501 checked, 501 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
@@ -1456,9 +1456,11 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   longer match, e.g. after a change to `config.py`.
 - **Q: Why score the dataset on 300 users instead of 1000?**
   A: It is about 3 times faster. We checked 20 designs on both crowds: the
-  scores differ by at most 0.011, about a tenth of the spread between
-  designs, and the designs come out in the same order (rank correlation 1.0
-  for splash, 0.9985 for misses).
+  designs come out in almost the same order (rank correlation 0.997 for
+  splash, 0.9992 for misses). With the current placeholders the designs
+  differ little, so the largest difference (0.0085 for misses) is almost half
+  the spread between designs; we will check again once the standing
+  distance is sourced.
 - **Q: Penalty or repair?**
   A: Not decided yet. A penalty is simple but needs tuning; a repair keeps
   every scored design valid but needs a method per rule and can reduce

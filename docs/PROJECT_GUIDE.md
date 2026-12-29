@@ -650,6 +650,52 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   fell from 23.9 s to 10.8 s.
 - **Uncertain:** nothing new; the per-design time is in Step 3m.
 
+### Step 3m: First 50 designs and both baselines, with all the new rules (2026-12-30)
+
+- **What we did:** we deleted `outputs/dataset.csv` and scored the first 50
+  designs again (`python make_dataset.py 50`), then scored the bowl and the
+  crowd Cornucopia on the same 300 users, and ran `run_step2.py` (1000 users).
+  This includes every change since Step 3h: lip projection up to 300 mm,
+  standing distance 10 to 30 cm from the front edge, the crowd Cornucopia, and
+  aiming. No code changed.
+- **Why:** to see the dataset the full run would make, before starting it.
+- **Output:**
+  - Baselines on 300 users:
+
+    | Design | splash_fraction | miss_fraction | caught streams | caught at ≤ 30° | median impact angle | median aim |
+    |---|---|---|---|---|---|---|
+    | Baseline bowl | 0.296 | 0.665 | 502 of 1500 | 0 | 80.2° | +11.8° |
+    | Crowd Cornucopia | 0.013 | 0.809 | 286 of 1500 | 128 | 31.6° | +5.5° |
+
+  - On 1000 users (`run_step2.py`): bowl 0.2927 and 0.6670; Cornucopia 0.0135
+    and 0.8056.
+  - The first 50 designs (the gene range changed in Step 3i, so these are
+    different designs from Step 3h):
+
+    | | Step 3h | now |
+    |---|---|---|
+    | `splash_fraction` | 0.036 to 0.152 (mean 0.085) | 0.036 to 0.331 (mean 0.175, sd 0.085) |
+    | `miss_fraction` | 0.826 to 0.893 (mean 0.85) | 0.587 to 0.735 (mean 0.637, sd 0.032) |
+    | time per design | 3.1 s | 15.5 s (median 13.1 s, 8.4 to 26.6 s) |
+
+  - **41 of the 50 designs miss less than the bowl** (0.665); 45 splash less,
+    and 36 do both. The best misses 0.587.
+  - Correlation of `miss_fraction` with lip height: **0.75** (it was 0.986 in
+    Step 3h). Top height (−0.48) and the wall offsets now matter too, so the
+    dataset says more about shape. `splash_fraction` follows lip projection
+    (0.48), top height (−0.45) and the first wall offset (−0.46).
+  - The full run would take about 2000 × 15.5 s ≈ **8.6 hours**, mostly for
+    the aim search (121 angles per user per design).
+  - The crowd Cornucopia catches more since users aim (286 against 8 streams
+    before aiming, Step 3h), and 128 of its catches are at 30 degrees or
+    less, but it still misses 81%: most aimed streams are not horizontal, so
+    its 30 degree design no longer applies to them.
+- **Uncertain:**
+  - Every miss fraction is still above 0.58: the dribble cannot be re-aimed,
+    and the slowest users cannot reach any design (Step 3l).
+  - `check_crowd_size.py` has not been run with aiming; its expected numbers
+    in section 6 are from Step 3h.
+
 ---
 
 ## 3. File guide
@@ -1469,33 +1515,34 @@ python -m tests.test_aiming
 **Correct output:** four `PASS` lines, then `4 of 4 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
-(about 5 minutes, including about 1 minute to make the designs):
+(about 14 minutes, including about 1 minute to make the designs):
 
 ```
 python make_dataset.py 50
 ```
 
-The full run, `python make_dataset.py`, takes about 1.7 hours (measured in Step 3h). It can be stopped
+The full run, `python make_dataset.py`, takes about 9 hours (measured in Step 3m). It can be stopped
 with Ctrl+C at any time and started again with the same command; it carries
 on from where it stopped.
 
-Check the crowd size (about 12 minutes):
+Check the crowd size (about 20 minutes with aiming; not yet re-run):
 
 ```
 python check_crowd_size.py
 ```
 
-**Correct output:** a 20-row table, then for `splash_fraction` a largest
-difference of 0.0048 and a rank correlation of 0.997, and for `miss_fraction`
-0.0085 and 0.9992 (about 4 minutes). These numbers must be the same on every
-run (fixed seeds); only the time changes.
+**Correct output:** a 20-row table, then for each score the largest
+difference and a rank correlation. In Step 3h (before aiming) these were
+0.0048 and 0.997 for `splash_fraction`, and 0.0085 and 0.9992 for
+`miss_fraction`; with aiming they are **not measured yet**. The numbers must
+be the same on every run (fixed seeds); only the time changes.
 
 **Correct output:** the placeholder warning, then
 `2001 checked, 1 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
 the number already saved, a progress line every 50 designs, and
 `Done: ...`.
 
-Then run Step 2 (about 45 seconds):
+Then run Step 2 (about 2.5 minutes):
 
 ```
 python run_step2.py
@@ -1505,14 +1552,14 @@ python run_step2.py
 1. A warning listing 15 placeholder values and the placeholder splash model.
 2. `Crowd: 1000 users (seed 42), 5 dribble slices each`.
 3. A table with 2 rows. With the current placeholders: the bowl has
-   splash_fraction 0.1063 and miss_fraction 0.8892, with 554 streams caught;
-   the Cornucopia has 0.0000 and 0.9962, with 19 caught. The `seconds` column
+   splash_fraction 0.2927 and miss_fraction 0.6670, with 1665 streams caught;
+   the Cornucopia has 0.0135 and 0.8056, with 972 caught. The `seconds` column
    depends on the computer.
 4. `Saved plot to outputs\step2_scores.png`.
 
 The scores must be exactly the same on every run, because the seed is fixed.
 Only the times change. In the plot, the bowl's bars all sit right of the
-30 degree line; the Cornucopia has only 19 hits, 18 of them at 30 degrees or less.
+30 degree line; the Cornucopia has 972 hits, 414 of them at 30 degrees or less.
 
 **Correct `run_step1.py` output:**
 1. A warning listing 15 placeholder values and the placeholder splash model.
@@ -1653,9 +1700,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   24%, and a miss adds no splash. That is why we keep both scores, and the GA must weigh
   them together. With placeholder values, neither result is final.
 - **Q: How long does one design take to score?**
-  A: About 10 s for the bowl and 30 s for the Cornucopia, for 5000 streams.
-  A GA testing thousands of designs would take many hours, which is why we
-  plan an ML surrogate.
+  A: With aiming, about 15 s for a design on 300 users, because each user
+  tries 121 launch angles before the 5 slices are scored. A GA testing
+  thousands of designs would take days, which is why we plan an ML surrogate.
 
 ### Chromosome and constraints (Step 3)
 - **Q: Why a real-coded GA and not binary?**
@@ -1685,7 +1732,7 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   only about 1 design in 2000 is rejected (for drainage). Every gene's range
   stays evenly covered.
 - **Q: Why write each dataset row as soon as it is scored?**
-  A: The full run takes about 2 hours. If it stops, every finished design is
+  A: The full run takes about 9 hours. If it stops, every finished design is
   already on disk. The same seed makes the same designs again, so the next
   run skips the saved ones. A check stops the run if the saved genes no
   longer match, e.g. after a change to `config.py`.

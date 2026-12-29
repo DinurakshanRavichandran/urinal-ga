@@ -242,7 +242,8 @@ file says *why* each choice was made.
   (e.g. 100).
 - **Reason:** about 3 times faster (about 3 hours for 2000 designs instead of
   about 10, measured with standing distance from the wall; about 1.7 hours
-  now), if the scores barely change.
+  after D18 and D19; about 9 hours with aiming, D22), if the scores barely
+  change.
 - **Evidence:** `check_crowd_size.py`, 20 random valid designs (seed 7):
   - `splash_fraction`: largest difference 0.0112, against a spread between
     designs of 0.120; rank correlation 1.000;

@@ -58,14 +58,14 @@ python run_step1.py
 
 Run Step 2. It scores the bowl and the Cornucopia on the crowd, prints the
 scores and the time per design, and saves `outputs/step2_scores.png`
-(about 45 seconds):
+(about 2.5 minutes):
 
 ```
 python run_step2.py
 ```
 
 Make the training dataset (`python make_dataset.py 50` scores only the
-first 50 designs; the full run takes about 2 hours and can be stopped and
+first 50 designs; the full run takes about 9 hours and can be stopped and
 restarted), and check that a 300-user crowd is enough:
 
 ```

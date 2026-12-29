@@ -57,11 +57,17 @@ def test_too_high_lip_fails():
 
 
 def test_design_sticking_out_too_far_fails():
-    """Lip 350 mm out from the wall: past the 300 mm limit."""
+    """Lip 350 mm out from the wall: outside the gene's bounds and past the 300 mm cap."""
     genes = [140.0, 350.0, 700.0, 1.0, 1.0, 1.0, 1.0]
     violations = constraints.check_constraints(genes)
-    assert len(violations) == 1
-    assert "sticks out" in violations[0]
+    assert len(violations) == 2
+    assert "lip_projection_mm" in violations[0]
+    assert "sticks out" in violations[1]
+
+
+def test_lip_projection_bound_within_size_cap():
+    """The lip projection gene can never ask for more than the size cap."""
+    assert config.LIP_PROJECTION_RANGE_MM[1] <= config.MAX_PROTRUSION_MM
 
 
 def test_inner_wall_never_sticks_out_past_lip():
@@ -164,6 +170,7 @@ if __name__ == "__main__":
         test_valid_design_passes_constraints,
         test_too_high_lip_fails,
         test_design_sticking_out_too_far_fails,
+        test_lip_projection_bound_within_size_cap,
         test_inner_wall_never_sticks_out_past_lip,
         test_profile_that_crosses_itself_is_found,
         test_drainage_problems_are_found,

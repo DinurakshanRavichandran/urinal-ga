@@ -537,6 +537,19 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   - 300 users still rank designs correctly, but this should be checked again
     once the standing distance is sourced.
 
+### Step 3i: Lip projection gene limited to the 300 mm size cap (2026-12-29)
+
+- **What we did:** the upper bound of `lip_projection_mm` is now 300 mm
+  (it was 350 mm), the same as `MAX_PROTRUSION_MM`, which stays as the
+  practical size cap. A new test checks the bound can never exceed the cap.
+- **Why:** since Step 3g the furthest point of a decoded design is always its
+  lip, so the cap only rejected lip projections from 300 to 350 mm: one design
+  in five was made and then thrown away.
+- **Output:** 2000 valid designs (seed 1) now need 2001 tries: 1 rejected,
+  for drainage. In 1000 other designs (seed 5), 1 was rejected, also for
+  drainage. The designs themselves are new, because the gene range changed.
+- **Uncertain:** the 300 mm cap itself is still a placeholder.
+
 ---
 
 ## 3. File guide
@@ -560,7 +573,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
-| `tests/test_step3.py` | 12 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
+| `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
@@ -955,7 +968,7 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   missing, and keep the valid designs, until there are enough.
 - **Inputs:** how many; a seed. **Outputs:** the designs; how many were checked.
 - **Why:** the dataset should contain only designs that could really be built.
-- **Check:** with seed 1, 2000 valid designs need 2501 checks (501 rejected).
+- **Check:** with seed 1, 2000 valid designs need 2001 checks (1 rejected).
 
 ### `run_step1.py`
 
@@ -1059,7 +1072,8 @@ and prints PASS or FAIL.
 | `test_decode_gives_profile_of_expected_length` | decoding the example design | 200 points; lip at (0.25, 0.30); ends on the wall at 0.90 m |
 | `test_valid_design_passes_constraints` | the example design | no violations |
 | `test_too_high_lip_fails` | lip at 500 mm | one violation, about `lip_height_mm` |
-| `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | one violation: sticks out 350 mm |
+| `test_design_sticking_out_too_far_fails` | [140, 350, 700, 1, 1, 1, 1] | two violations: lip projection outside its bounds, and sticks out 350 mm |
+| `test_lip_projection_bound_within_size_cap` | the bounds in `config.py` | upper bound 300 ≤ cap 300 |
 | `test_inner_wall_never_sticks_out_past_lip` | the same genes; then 200 Latin hypercube designs (seed 11) | furthest point exactly 350 mm (the spline alone reaches about 367 mm); no profile further out than its lip |
 | `test_profile_that_crosses_itself_is_found` | a hand-made X-shaped profile; the example design | True; False |
 | `test_drainage_problems_are_found` | a hand-made profile with a pocket and a flat piece | 1 not rising, 1 too flat; the example design has none |
@@ -1128,7 +1142,7 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | # | Gene | What it changes in the shape | Range | Source |
 |---|---|---|---|---|
 | 0 | `lip_height_mm` | height of the front rim above the floor; raises or lowers the bottom of the urinal | 140 to 430 mm | paper (accessibility range) |
-| 1 | `lip_projection_mm` | how far the front rim sticks out from the wall; the depth of the urinal, and the scale for genes 3 to 6 | 100 to 350 mm | **TODO** placeholder |
+| 1 | `lip_projection_mm` | how far the front rim sticks out from the wall; the depth of the urinal, and the scale for genes 3 to 6 | 100 to 300 mm | **TODO** placeholder; the top end is the 300 mm size cap |
 | 2 | `top_height_mm` | height where the urinal meets the wall; a taller top catches fast streams | 700 to 1300 mm | **TODO** placeholder |
 | 3 to 6 | `wall_offset_1` to `wall_offset_4` | distance of the inner wall from the back wall at 4 evenly spaced heights between the lip and the top, as a fraction of the lip projection; sets the curve of the surface | 0 to 1 | our choice (by definition of a fraction) |
 
@@ -1168,9 +1182,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
 | `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |
 | `DRIBBLE_VOLUME_SHARES` | 0.2 each | equal shares assume nothing about how long each slice lasts | not sourced yet |
-| `LIP_PROJECTION_RANGE_MM` | 100 to 350 | the top end matches the baseline bowl's placeholder depth | not sourced yet |
+| `LIP_PROJECTION_RANGE_MM` | 100 to 300 | the top end equals the size cap `MAX_PROTRUSION_MM`, so no design is wasted | not sourced yet |
 | `TOP_HEIGHT_RANGE_MM` | 700 to 1300 | always above the lip, and above most stream start heights (0.74 to 0.99 m) | not sourced yet |
-| `MAX_PROTRUSION_MM` | 300 | a limit on how far the urinal reaches into the room | not sourced yet |
+| `MAX_PROTRUSION_MM` | 300 | the practical size cap: how far the urinal may reach into the room | not sourced yet |
 | `MIN_DRAIN_SLOPE_DEG` | 5 | only so the code runs | not sourced yet (a plumbing standard or urinal design guide) |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
@@ -1238,7 +1252,7 @@ The Step 3 tests:
 python -m tests.test_step3
 ```
 
-**Correct output:** twelve `PASS` lines, then `12 of 12 tests passed`.
+**Correct output:** thirteen `PASS` lines, then `13 of 13 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 5 minutes, including about 1 minute to make the designs):
@@ -1263,7 +1277,7 @@ difference of 0.0048 and a rank correlation of 0.997, and for `miss_fraction`
 run (fixed seeds); only the time changes.
 
 **Correct output:** the placeholder warning, then
-`2501 checked, 501 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
+`2001 checked, 1 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
 the number already saved, a progress line every 50 designs, and
 `Done: ...`.
 
@@ -1445,10 +1459,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   random sampling does not guarantee. Good coverage helps the ML helper
   predict well everywhere.
 - **Q: Does throwing away invalid designs spoil the Latin hypercube?**
-  A: A little. About 20% are rejected, almost all because their lip projection
-  gene is above the 300 mm limit. So designs deeper than 300 mm are missing,
-  but the GA cannot use those designs either. The rest of every gene's range
-  is still evenly covered.
+  A: No longer. The lip projection gene now stops at the 300 mm size cap, so
+  only about 1 design in 2000 is rejected (for drainage). Every gene's range
+  stays evenly covered.
 - **Q: Why write each dataset row as soon as it is scored?**
   A: The full run takes about 2 hours. If it stops, every finished design is
   already on disk. The same seed makes the same designs again, so the next

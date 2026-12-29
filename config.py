@@ -216,10 +216,11 @@ PROFILE_SAMPLES = 200
 LIP_HEIGHT_RANGE_MM = (LIP_HEIGHT_MIN_MM, LIP_HEIGHT_MAX_MM)
 
 # Gene 1: how far the lip sticks out from the wall, in mm.
-# [TODO] PLACEHOLDER range - NOT sourced. The upper end (350 mm) matches the
-# baseline bowl's placeholder depth. Designs that stick out further than
-# MAX_PROTRUSION_MM are rejected by the constraints.
-LIP_PROJECTION_RANGE_MM = (100.0, 350.0)
+# [TODO] PLACEHOLDER range - NOT sourced. The upper end equals the practical
+# size cap MAX_PROTRUSION_MM (300 mm), so no sampled design is wasted by
+# sticking out too far (see docs/DECISIONS.md, D20). It must stay at or below
+# that cap.
+LIP_PROJECTION_RANGE_MM = (100.0, 300.0)
 
 # Gene 2: height of the top of the urinal, where it meets the wall, in mm
 # above the floor.

@@ -195,7 +195,7 @@ file says *why* each choice was made.
   furthest point is always the lip, and this rule now just rejects lip
   projection genes above 300 mm (the top 20% of the 100 to 350 mm range).
   Lowering the gene's upper bound to 300 mm would give the same designs
-  with none wasted; **to be decided**.
+  with none wasted. **Done in D20.**
 
 ## D15. Latin hypercube sampling, then reject invalid designs
 
@@ -316,3 +316,20 @@ file says *why* each choice was made.
   - Cost: where points are pulled back, that short part of the surface is
     vertical, with a small corner at each end. Whether those corners change
     impact angles noticeably is **to be tested**.
+
+## D20. Lip projection gene stops at the 300 mm size cap
+
+- **Chosen:** `LIP_PROJECTION_RANGE_MM` = 100 to 300 mm. `MAX_PROTRUSION_MM`
+  stays at 300 mm as the practical size cap, and the protrusion check stays
+  as a safety net.
+- **Alternatives:** keep 100 to 350 mm and reject the deep designs (as
+  before); raise the cap to 350 mm; drop the cap.
+- **Reason:** after D19 the furthest point of a decoded design is its lip, so
+  the cap only threw away the 20% of designs with a lip projection above
+  300 mm. Matching the bound to the cap gives the same valid designs with no
+  waste, and a GA cannot produce a design over the cap by mutation either
+  (as long as genes are kept inside their bounds).
+- **Evidence:** 2000 valid designs need 2001 tries (1 rejected, for
+  drainage), against 2501 before. Test `test_lip_projection_bound_within_size_cap`
+  keeps the bound at or below the cap. The 300 mm cap itself is **to be
+  sourced**.

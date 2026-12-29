@@ -493,6 +493,50 @@ This choice is open: see `docs/DECISIONS.md`, D12.
     projection range (100 to 350 mm). Either the gene range or the limit
     should change, so that no designs are wasted; that is **to be decided**.
 
+### Step 3h: First 50 designs and the crowd check again, with the new rules (2026-12-29)
+
+- **What we did:** we deleted `outputs/dataset.csv`, scored the first 50
+  designs again (`python make_dataset.py 50`), scored both baselines on the
+  same 300-user crowd, and ran `check_crowd_size.py` again. No code changed.
+- **Why:** Steps 3f and 3g change every score, so the old numbers no longer
+  describe the dataset the full run would make.
+- **Output:**
+  - Baselines on 300 users: bowl splash 0.114, miss 0.881; Cornucopia splash
+    0.0001, miss 0.995 (with standing distance from the wall, Step 3d's rule:
+    bowl 0.581 and 0.240, Cornucopia 0.074 and 0.562).
+  - The first 50 designs have the same genes as before. Their scores:
+
+    | | standing from the wall (Step 3d) | from the front (now) |
+    |---|---|---|
+    | `splash_fraction` | 0.052 to 0.478 (mean 0.21) | 0.036 to 0.152 (mean 0.085) |
+    | `miss_fraction` | 0.349 to 0.830 (mean 0.58) | 0.826 to 0.893 (mean 0.85) |
+    | time per design | 5.5 s (median 4.1 s) | 3.1 s (median 3.1 s) |
+
+  - 48 of the 50 designs miss less than the bowl (0.881), but only just: the
+    best misses 0.826. 39 have both a lower miss and a lower splash than the bowl.
+  - The miss fraction follows the lip height almost exactly (correlation
+    0.986): a low lip catches more of the streams that fall short. The other
+    genes hardly matter.
+  - Misses are faster to simulate, so the full run would take about 1.7 hours.
+  - Crowd check (20 designs, 300 against 1000 users):
+
+    | Score | largest difference | spread between designs (sd) | ratio | rank correlation |
+    |---|---|---|---|---|
+    | `splash_fraction` | 0.0048 | 0.0245 | 0.19 | 0.997 |
+    | `miss_fraction` | 0.0085 | 0.0183 | 0.46 | 0.9992 |
+
+    The 300-user crowd misses about 0.005 less than the 1000 users on every
+    design, so the order of the designs is kept. But the designs now differ
+    much less, so the margin is far smaller than in Step 3e (ratio 0.10).
+    The check took 219 s.
+- **Uncertain:**
+  - With almost every stream missing, the dataset would teach the ML helper
+    little about shape: the scores barely vary, and mostly with one gene.
+    This comes from the placeholder standing distance (30 to 50 cm from the
+    front), not from the designs.
+  - 300 users still rank designs correctly, but this should be checked again
+    once the standing distance is sourced.
+
 ---
 
 ## 3. File guide
@@ -1203,7 +1247,7 @@ Make the training dataset. For a first check, score only the first 50 designs
 python make_dataset.py 50
 ```
 
-The full run, `python make_dataset.py`, takes about 3 hours. It can be stopped
+The full run, `python make_dataset.py`, takes about 1.7 hours (measured in Step 3h). It can be stopped
 with Ctrl+C at any time and started again with the same command; it carries
 on from where it stopped.
 
@@ -1406,7 +1450,7 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   but the GA cannot use those designs either. The rest of every gene's range
   is still evenly covered.
 - **Q: Why write each dataset row as soon as it is scored?**
-  A: The full run takes about 3 hours. If it stops, every finished design is
+  A: The full run takes about 2 hours. If it stops, every finished design is
   already on disk. The same seed makes the same designs again, so the next
   run skips the saved ones. A check stops the run if the saved genes no
   longer match, e.g. after a change to `config.py`.

@@ -64,7 +64,7 @@ python run_step2.py
 ```
 
 Make the training dataset (`python make_dataset.py 50` scores only the
-first 50 designs; the full run takes about 3 hours and can be stopped and
+first 50 designs; the full run takes about 2 hours and can be stopped and
 restarted), and check that a 300-user crowd is enough:
 
 ```

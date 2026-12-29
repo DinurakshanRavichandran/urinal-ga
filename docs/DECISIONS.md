@@ -241,7 +241,8 @@ file says *why* each choice was made.
 - **Alternatives:** the full 1000-user crowd from Step 2; fewer users
   (e.g. 100).
 - **Reason:** about 3 times faster (about 3 hours for 2000 designs instead of
-  about 10), if the scores barely change.
+  about 10, measured with standing distance from the wall; about 1.7 hours
+  now), if the scores barely change.
 - **Evidence:** `check_crowd_size.py`, 20 random valid designs (seed 7):
   - `splash_fraction`: largest difference 0.0112, against a spread between
     designs of 0.120; rank correlation 1.000;
@@ -251,6 +252,16 @@ file says *why* each choice was made.
   Whether 300 is still enough to separate the very similar designs found late
   in a GA run is **to be tested**. Whether 100 would also be enough was not
   tested.
+- **Checked again after D18 and D19** (standing distance from the front):
+  - `splash_fraction`: largest difference 0.0048, spread 0.0245 (ratio
+    0.19); rank correlation 0.997;
+  - `miss_fraction`: largest difference 0.0085, spread 0.0183 (ratio 0.46);
+    rank correlation 0.9992. The 300 users miss about 0.005 less on every
+    design, so the order is kept.
+
+  300 is still enough to rank these designs, with a much smaller margin,
+  because the designs now differ much less. To be checked again once the
+  standing distance is sourced.
 
 ## D18. Measure standing distance from the urinal's front, not the wall
 

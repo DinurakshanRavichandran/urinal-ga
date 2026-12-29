@@ -242,8 +242,8 @@ file says *why* each choice was made.
   (e.g. 100).
 - **Reason:** about 3 times faster (about 3 hours for 2000 designs instead of
   about 10, measured with standing distance from the wall; about 1.7 hours
-  after D18 and D19; about 9 hours with aiming, D22), if the scores barely
-  change.
+  after D18 and D19; about 9 hours with the angle search, D22; about 4.3
+  hours with the hybrid aim), if the scores barely change.
 - **Evidence:** `check_crowd_size.py`, 20 random valid designs (seed 7):
   - `splash_fraction`: largest difference 0.0112, against a spread between
     designs of 0.120; rank correlation 1.000;
@@ -259,6 +259,13 @@ file says *why* each choice was made.
   - `miss_fraction`: largest difference 0.0085, spread 0.0183 (ratio 0.46);
     rank correlation 0.9992. The 300 users miss about 0.005 less on every
     design, so the order is kept.
+- **Checked again with the hybrid aim (D22):**
+  - `splash_fraction`: largest difference 0.0052, spread 0.0852 (ratio
+    0.06); rank correlation 0.9985;
+  - `miss_fraction`: largest difference 0.0057, spread 0.0275 (ratio 0.21);
+    rank correlation 0.9902.
+
+  300 users are still enough to rank these designs.
 
   300 is still enough to rank these designs, with a much smaller margin,
   because the designs now differ much less. To be checked again once the

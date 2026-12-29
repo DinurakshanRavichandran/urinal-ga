@@ -773,6 +773,30 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   where the user cannot see it. Even the search lands only 3.4 to 4.3 cm
   from it there. See `docs/OVERNIGHT_REPORT.md`.
 
+### Step 3p: Overnight checks with the hybrid aim; full run not started (2026-12-30)
+
+- **What we did:** with the hybrid aim, we scored the first 50 designs again
+  (after deleting `outputs/dataset.csv`), both baselines on the same 300
+  users, and ran `check_crowd_size.py` and `check_aiming.py`. Then we applied
+  the gates set for the overnight run. No code changed. Full details:
+  `docs/OVERNIGHT_REPORT.md`.
+- **Why:** the full 2000-design run should only start if the aiming works,
+  300 users are enough, the designs are worth learning from, and the run is
+  fast enough.
+- **Output:**
+  - First 50 designs: `splash_fraction` 0.037 to 0.328, `miss_fraction`
+    0.587 to 0.727; 41 of 50 miss less than the bowl (0.665); miss against lip
+    height, correlation 0.787; **7.79 s per design** (formula only: 3.65 s;
+    search for everyone: 15.5 s). The full run would take about 4.3 hours.
+  - Bowl: splash 0.296, miss 0.665. Crowd Cornucopia: 0.012 and 0.807.
+  - Crowd size, 300 against 1000 users: rank correlation 0.9985 (splash) and
+    0.9902 (miss); largest difference 0.0052 and 0.0057. The check took 781 s.
+  - Gates: tests PASS; landing gate **FAIL** (36 of 57, 63.2%, needed 95%);
+    crowd PASS; at least 10 designs better than the bowl PASS (41); time PASS.
+  - **The full run was not started.**
+- **Uncertain:** see the suggestions in `docs/OVERNIGHT_REPORT.md`: a target
+  the user can see; what "blocked" should mean; 62% of users out of reach.
+
 ---
 
 ## 3. File guide
@@ -810,6 +834,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `README.md` | Short project summary and how to run it. | readers of the repository |
 | `docs/PROJECT_GUIDE.md` | This guide. | you |
 | `docs/DECISIONS.md` | One entry per design choice: option chosen, alternatives, reason, evidence (or "to be tested"). | you, in the viva |
+| `docs/OVERNIGHT_REPORT.md` | The overnight checks of 2026-12-30: gates, aiming diagnosis, first 50 designs, baselines, crowd check, and why the full run did not start. | you, before deciding on the full run |
 
 ---
 
@@ -1660,13 +1685,13 @@ python -m tests.test_aiming
 `8 of 8 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
-(about 14 minutes, including about 1 minute to make the designs):
+(about 7 minutes, including about 1 minute to make the designs):
 
 ```
 python make_dataset.py 50
 ```
 
-The full run, `python make_dataset.py`, takes about 9 hours (measured in Step 3m). It can be stopped
+The full run, `python make_dataset.py`, takes about 4.3 hours (measured in Step 3p). It can be stopped
 with Ctrl+C at any time and started again with the same command; it carries
 on from where it stopped.
 
@@ -1680,17 +1705,16 @@ python check_aiming.py
 gate 36 of 57 (63.2%) within 2 cm, `FAIL: fewer than 95% land on the target`;
 agreement with the search 34 of 57 (59.6%).
 
-Check the crowd size (with aiming; see `docs/OVERNIGHT_REPORT.md` for the time):
+Check the crowd size (about 13 minutes):
 
 ```
 python check_crowd_size.py
 ```
 
-**Correct output:** a 20-row table, then for each score the largest
-difference and a rank correlation. In Step 3h (before aiming) these were
-0.0048 and 0.997 for `splash_fraction`, and 0.0085 and 0.9992 for
-`miss_fraction`; with aiming they are **not measured yet**. The numbers must
-be the same on every run (fixed seeds); only the time changes.
+**Correct output:** a 20-row table, then for `splash_fraction` a largest
+difference of 0.0052 and a rank correlation of 0.9985, and for
+`miss_fraction` 0.0057 and 0.9902. The numbers must be the same on every run
+(fixed seeds); only the time changes.
 
 **Correct output:** the placeholder warning, then
 `2001 checked, 1 rejected by the constraints`, `Crowd: 300 users (seed 42)`,
@@ -1858,9 +1882,10 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   24%, and a miss adds no splash. That is why we keep both scores, and the GA must weigh
   them together. With placeholder values, neither result is final.
 - **Q: How long does one design take to score?**
-  A: With aiming by the projectile formula, see Step 3o. (With the old
-  angle search it was about 15 s on 300 users.) A GA testing thousands of
-  designs would still take many hours, which is why we plan an ML surrogate.
+  A: About 7.8 s on 300 users with the hybrid aim (formula first, search
+  only where it fails). With the search for every user it was 15.5 s. A GA
+  testing thousands of designs would still take many hours, which is why we
+  plan an ML surrogate.
 
 ### Chromosome and constraints (Step 3)
 - **Q: Why a real-coded GA and not binary?**
@@ -1890,7 +1915,7 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   only about 1 design in 2000 is rejected (for drainage). Every gene's range
   stays evenly covered.
 - **Q: Why write each dataset row as soon as it is scored?**
-  A: The full run takes about 9 hours. If it stops, every finished design is
+  A: The full run takes about 4 hours. If it stops, every finished design is
   already on disk. The same seed makes the same designs again, so the next
   run skips the saved ones. A check stops the run if the saved genes no
   longer match, e.g. after a change to `config.py`.

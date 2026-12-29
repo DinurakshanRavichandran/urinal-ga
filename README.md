@@ -65,7 +65,7 @@ python run_step2.py
 ```
 
 Make the training dataset (`python make_dataset.py 50` scores only the
-first 50 designs; the full run takes about 9 hours and can be stopped and
+first 50 designs; the full run takes about 4 hours and can be stopped and
 restarted), and check that a 300-user crowd is enough:
 
 ```
@@ -105,6 +105,7 @@ Run all commands from the project folder (the folder this README is in).
 | `check_aiming.py` | Checks the aiming formula against the angle search on 150 users |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
+| `docs/OVERNIGHT_REPORT.md` | Overnight checks before the full dataset run, and why it did not start |
 | `outputs/` | Generated plots (not stored in git) |
 
 ## Coordinate system

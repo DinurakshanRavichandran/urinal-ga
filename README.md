@@ -71,6 +71,7 @@ restarted), and check that a 300-user crowd is enough:
 ```
 python make_dataset.py
 python check_crowd_size.py
+python check_aiming.py
 ```
 
 Run all commands from the project folder (the folder this README is in).
@@ -101,6 +102,7 @@ Run all commands from the project folder (the folder this README is in).
 | `tests/test_aiming.py` | Checks of the aiming |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
+| `check_aiming.py` | Checks the aiming formula against the angle search on 150 users |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
 | `outputs/` | Generated plots (not stored in git) |

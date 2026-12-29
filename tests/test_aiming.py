@@ -171,6 +171,38 @@ def test_formula_agrees_with_search():
     assert number_out_of_reach + number_blocked + number_clear == 150
 
 
+def test_hybrid_uses_search_only_where_formula_fails():
+    """
+    30 users on the bowl: a user aimed by the formula has his peak stream
+    caught; every other user gets exactly the search's angle.
+    """
+    crowd = population.make_population(30, config.POPULATION_SEED)
+    control_offsets_m, lip_height_m, top_height_m = geometry.baseline_bowl_offsets()
+    profile_x_m, profile_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
+    surfaces = simulator.build_surfaces(profile_x_m, profile_z_m)
+    target_x_m, target_z_m = aiming.aim_target_point(profile_x_m, profile_z_m)
+    front_cm = simulator.urinal_front_m(profile_x_m) / config.CM_TO_M
+
+    for user in crowd:
+        distance_from_wall_cm = front_cm + user["standing_distance_cm"]
+        angle_deg, method = aiming.choose_aim_angle_deg(user["inseam_height_cm"], distance_from_wall_cm,
+                                                        user["flow_rate_l_per_min"],
+                                                        user["outlet_diameter_mm"],
+                                                        profile_x_m, profile_z_m, surfaces,
+                                                        target_x_m, target_z_m)
+        if method == "formula":
+            aimed_user = users.make_user(user["inseam_height_cm"], distance_from_wall_cm,
+                                         user["flow_rate_l_per_min"], angle_deg)
+            stream_x_m, stream_z_m = stream.stream_trajectory(aimed_user, user["outlet_diameter_mm"])
+            result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+            assert result["result"] == "caught"
+        else:
+            search_deg = aiming.aim_by_search(user["inseam_height_cm"], distance_from_wall_cm,
+                                              user["flow_rate_l_per_min"], user["outlet_diameter_mm"],
+                                              surfaces, target_x_m, target_z_m)
+            assert angle_deg == search_deg
+
+
 def test_dribble_slices_share_one_angle():
     """Every dribble slice leaves at the user's one aim angle, with less and less flow."""
     crowd_user = {"inseam_height_cm": 86.6, "standing_distance_cm": 20.0,
@@ -194,6 +226,7 @@ if __name__ == "__main__":
         test_formula_hits_target_by_hand,
         test_out_of_reach_uses_45_degrees,
         test_formula_agrees_with_search,
+        test_hybrid_uses_search_only_where_formula_fails,
         test_dribble_slices_share_one_angle,
     ]
     number_failed = 0

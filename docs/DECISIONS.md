@@ -373,9 +373,22 @@ file says *why* each choice was made.
   that same angle at their own lower speed. Step 1 keeps the paper's
   horizontal launch.
 - **History:** first done with a 1 degree search over angles, keeping the one
-  landing closest to the target (`aim_by_search()`, now kept for testing
-  only). Replaced by the formula because the search made scoring about 5
-  times slower (15 s per design on 300 users).
+  landing closest to the target (`aim_by_search()`). Replaced by the formula
+  because the search made scoring about 5 times slower (15 s per design on
+  300 users).
+- **Now a hybrid** (`choose_aim_angle_deg()`): the formula first; the search
+  only for a user who is out of reach, or whose formula peak stream (no aim
+  error) is not caught. Why: the formula has no answer when the target is out
+  of reach, and does not see what is in the way; the search handles both but
+  is slow, so it is only paid for those users. Formula alone: 3.65 s per
+  design (20 designs); search for everyone: 15.5 s.
+- **Check (`check_aiming.py`, 150 users):** 93 out of reach, 0 blocked, 57
+  clear (in reach and caught). Only 34 of the 57 (59.6%) agree with the
+  search within 1 degree: 21 streams are caught short of the target (e.g. by
+  a bulge in front of it) and the search aims elsewhere (3 of 21 agree); of
+  the 36 that land on the target, 31 agree and 5 differ because the search
+  chose the high lob. Whether "blocked" should mean "does not land on the
+  target" rather than "not caught" is **to be decided**.
 - **Alternatives:**
   - horizontal launch for everyone (the paper's model, used until now);
   - re-aim every dribble slice (a man cannot do this);

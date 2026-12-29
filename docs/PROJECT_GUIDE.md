@@ -735,6 +735,33 @@ This choice is open: see `docs/DECISIONS.md`, D12.
     negative). This matters because more than half the users are out of reach.
   - The formula ignores what lies in front of the target; the search does not.
 
+### Step 3o: Hybrid aiming, and a check of the formula against the search (2026-12-30)
+
+- **What we did:**
+  - New function `aiming.choose_aim_angle_deg()`: the formula first; the
+    search (`aim_by_search()`) only for a user who is out of reach, or whose
+    formula peak stream is not caught by the urinal (its path is blocked).
+    `evaluate_design()` uses it, and counts both kinds of fallback.
+  - New script `check_aiming.py`: on the 150 users of the formula test, it
+    counts the out-of-reach, blocked and clear users, and how many clear
+    users' formula angles agree with the search within 1 degree.
+  - One new test: a user aimed by the formula has his peak stream caught;
+    every other user gets exactly the search's angle.
+- **Why:** the formula is fast but has no answer for users who are out of
+  reach, and does not see what is in the way. The search handles both, so
+  it is used only there.
+- **Output (`python check_aiming.py`):**
+  - 150 users: **93 out of reach, 0 blocked, 57 clear** (in reach and caught).
+  - Clear users whose formula and search agree within 1 degree: **34 of 57
+    (59.6%)**. The largest difference is 62 degrees.
+  - Why they differ: 21 of the 57 streams are caught, but **short of the
+    target** (e.g. by a bulge of the inner wall in front of it). The search
+    then aims elsewhere to land nearer the target; only 3 of the 21 agree.
+    Of the 36 that land on the target, 31 agree, and for the other 5 the
+    search chose the high lob, which also lands on the target.
+- **Uncertain:** "blocked" here means "not caught". A stream caught short of
+  the target counts as clear, although the formula did not hit the target.
+
 ---
 
 ## 3. File guide
@@ -759,11 +786,12 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
-| `tests/test_aiming.py` | 7 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, one angle for all slices. | you, before trusting results |
+| `tests/test_aiming.py` | 8 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, the hybrid, one angle for all slices. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
+| `check_aiming.py` | Checks the aiming formula against the angle search on 150 users, and counts out-of-reach and blocked users. | you, to judge the hybrid aim |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -1116,9 +1144,9 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
     passes within 1 mm of the target.
 
 #### `aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, surfaces, target_x_m, target_z_m, time_step_s)`
-- **Does:** FOR TESTING ONLY. Tries every launch angle from −60 to +60
-  degrees in 1 degree steps and returns the one whose peak-flow stream lands
-  closest to the target.
+- **Does:** tries every launch angle from −60 to +60 degrees in 1 degree
+  steps and returns the one whose peak-flow stream lands closest to the
+  target. Used as the hybrid's fallback, and to check the formula.
 - **Inputs:** the user's height, place, peak flow and outlet; the design's
   surfaces; the target; the search's time step (default 0.005 s).
 - **Output:** the best angle (degrees above horizontal), before aim error.
@@ -1130,6 +1158,19 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Check by hand:** test `test_aimed_stream_lands_near_target`: a 4.5 m/s
   stream from 20 cm in front of the lip lands within 2 cm of the target. Test
   `test_coarse_search_finds_same_angle_as_fine` checks the coarse step.
+
+#### `choose_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, profile_x_m, profile_z_m, surfaces, target_x_m, target_z_m)`
+- **Does:** the hybrid aim. Formula first; if the user is out of reach, or the
+  formula's peak stream (with no aim error) is not caught, the search instead.
+- **Inputs:** the user's height, place, peak flow and outlet; the profile and
+  its surfaces; the target.
+- **Outputs:** the angle (degrees, before aim error); the method used:
+  `"formula"`, `"search: out of reach"` or `"search: blocked"`.
+- **Why:** the formula is one calculation; the search (121 streams) is only
+  paid for the users the formula cannot handle.
+- **Check:** test `test_hybrid_uses_search_only_where_formula_fails`: on the
+  bowl, every formula user's peak stream is caught, and every other user's
+  angle equals the search's.
 
 ### `src/evaluate.py`
 
@@ -1153,7 +1194,8 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Maths:** first find the urinal's front with `urinal_front_m()`, and the
   target with `aim_target_point()`. Each user stands at front + standing
   distance from the wall, and aims at best angle + aim error
-  (`aim_by_formula()`). Then, for each user and each dribble slice i
+  (`choose_aim_angle_deg()`: formula, or search as a fallback). Then, for
+  each user and each dribble slice i
   (`slice_users()`, all at that one angle):
   - slice flow = peak flow × fraction_i; slice volume v_i = share_i (each user
     voids 1 unit);
@@ -1377,6 +1419,7 @@ and prints PASS or FAIL.
 | `test_formula_hits_target_by_hand` | 2 m/s, target 0.30 m ahead, 0.20 m below | −15.20 degrees, in reach; the stream passes within 1 mm of the target |
 | `test_out_of_reach_uses_45_degrees` | 0.4 L/min through 7 mm (0.17 m/s), target 0.30 m away | out of reach, 45 degrees |
 | `test_formula_agrees_with_search` | 150 users (30 on each of 5 profiles) | where the flat shot lands on the target, the search agrees with it or with the lob within 1 degree; prints 93 out of reach, 21 blocked, 36 clear |
+| `test_hybrid_uses_search_only_where_formula_fails` | 30 users on the bowl | formula users' peak streams are caught; every other angle equals the search's |
 | `test_dribble_slices_share_one_angle` | peak 1.0 L/min at 12 degrees | 5 slices, all at 12 degrees, flows 1.0 × each fraction |
 
 ### `tests/test_step3.py`
@@ -1426,6 +1469,21 @@ and prints PASS or FAIL.
   rest up to `number_to_score`, and prints progress every 50 designs.
 - **Check:** `python make_dataset.py 50` run twice: the second run says
   "50 designs already saved" and scores 0.
+
+### `check_aiming.py`
+
+#### `check_profiles()`
+- **Does:** gives the 5 profiles of the check: the bowl, the crowd
+  Cornucopia and 3 random valid designs (seed 1).
+- **Inputs:** none. **Output:** a list of (name, x, z), in metres.
+
+#### `main()`
+- **Does:** for the first 30 crowd users on each profile, sorts each user
+  into out of reach, blocked (formula stream not caught) or clear, runs the
+  search for the clear users, and prints how many agree with the formula
+  within 1 degree, with PASS if at least 95% do.
+- **Check:** with the current placeholders it prints 93, 0 and 57, and
+  34 of 57 (59.6%), FAIL.
 
 ### `check_crowd_size.py`
 
@@ -1585,9 +1643,9 @@ The aiming tests:
 python -m tests.test_aiming
 ```
 
-**Correct output:** seven `PASS` lines (the formula test also prints
+**Correct output:** eight `PASS` lines (the formula test also prints
 `150 users: 93 out of reach, 21 blocked before the target, 36 clear`), then
-`7 of 7 tests passed`.
+`8 of 8 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 14 minutes, including about 1 minute to make the designs):
@@ -1600,7 +1658,16 @@ The full run, `python make_dataset.py`, takes about 9 hours (measured in Step 3m
 with Ctrl+C at any time and started again with the same command; it carries
 on from where it stopped.
 
-Check the crowd size (about 20 minutes with aiming; not yet re-run):
+Check the aiming formula against the search (a few seconds):
+
+```
+python check_aiming.py
+```
+
+**Correct output:** 150 users: 93 out of reach, 0 blocked, 57 clear; 34 of 57
+(59.6%) agree within 1 degree; `FAIL: fewer than 95% agree`.
+
+Check the crowd size (with aiming; see `docs/OVERNIGHT_REPORT.md` for the time):
 
 ```
 python check_crowd_size.py
@@ -1679,7 +1746,9 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   A: For each design, each user launches his peak flow at the angle that
   passes exactly through the middle of the inner wall, from the projectile
   formula (the flatter of its two answers). If the stream is too slow to get
-  there, he aims at 45 degrees and misses. His random aim error is added. The dribble leaves at the same
+  there, or that stream is not caught, he uses a search over angles instead
+  and keeps the one landing closest to the target. His random aim error is
+  added. The dribble leaves at the same
   angle but slower, because a man cannot re-aim it, so the dribble falls short.
 - **Q: Why does Step 1 not aim?**
   A: Step 1 checks the simulator against the paper, which uses horizontal

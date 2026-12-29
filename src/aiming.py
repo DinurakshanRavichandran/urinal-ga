@@ -5,15 +5,21 @@ A real user does not just let the stream leave horizontally: he points it at
 the urinal. We model this simply. For each design, each user launches his
 PEAK-flow stream at the angle that passes exactly through a target point
 inside the urinal (config.AIM_TARGET_FRACTION along the inner surface; 0.5 is
-the middle of the inner wall). The angle comes from the projectile formula
-(aim_by_formula). His random aim error is then added on top.
+the middle of the inner wall). His random aim error is then added on top.
+
+The angle is chosen in two ways (choose_aim_angle_deg, a "hybrid"):
+  1. first the projectile formula (aim_by_formula): one quick calculation;
+  2. if the target is out of reach, or the formula's peak stream is not
+     caught by the urinal (its path is blocked, e.g. by the lip), the user
+     falls back to the search (aim_by_search): try every angle and keep the
+     one that lands closest to the target. This is slower, so it is only used
+     for those users.
 
 As the flow falls to a dribble, the user cannot re-aim it: every dribble slice
 leaves at the SAME angle, but at its own lower speed, so the weaker slices
 fall shorter. (This is done in evaluate.py.)
 
-aim_by_search() is the older, slower way: a loop over angles that keeps the
-one landing closest to the target. It is kept only to test the formula.
+aim_by_search() was first used for every user; it is now the fallback.
 
 Step 1 does not use this file: it keeps the paper's horizontal launch.
 """
@@ -160,10 +166,11 @@ def aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
                   outlet_diameter_mm, surfaces, target_x_m, target_z_m,
                   time_step_s=config.AIM_SEARCH_TIME_STEP_S):
     """
-    FOR TESTING ONLY. The launch angle that lands a user's peak-flow stream
-    closest to the target, found by trying every angle from config.AIM_MIN_DEG
-    to config.AIM_MAX_DEG in steps of config.AIM_SEARCH_STEP_DEG. Much slower
-    than aim_by_formula(); used to check it.
+    The launch angle that lands a user's peak-flow stream closest to the
+    target, found by trying every angle from config.AIM_MIN_DEG to
+    config.AIM_MAX_DEG in steps of config.AIM_SEARCH_STEP_DEG. Much slower
+    than aim_by_formula(); used as its fallback (choose_aim_angle_deg) and to
+    check it in the tests.
 
     Inputs:
         inseam_height_cm      - the user's inseam height (stream start height), in cm.
@@ -202,3 +209,44 @@ def aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
     if best_angle_deg is None:
         best_angle_deg = config.AIM_ANGLE_DEG
     return best_angle_deg
+
+
+def choose_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
+                         outlet_diameter_mm, profile_x_m, profile_z_m, surfaces,
+                         target_x_m, target_z_m):
+    """
+    The hybrid aim: the formula first, the search only where the formula fails.
+
+    Inputs:
+        inseam_height_cm       - the user's inseam height (stream start height), in cm.
+        distance_from_wall_cm  - where the user stands, from the wall, in cm.
+        peak_flow_l_per_min    - the user's peak flow rate, in L/min.
+        outlet_diameter_mm     - the user's outlet diameter, in mm.
+        profile_x_m, profile_z_m - the urinal profile, in metres.
+        surfaces               - surfaces of the design (simulator.build_surfaces()).
+        target_x_m, target_z_m - the target point (aim_target_point()), in metres.
+    Outputs:
+        angle_deg - the launch angle, in degrees above horizontal (before aim error).
+        method    - "formula", "search: out of reach" or "search: blocked".
+    """
+    angle_deg, in_reach = aim_by_formula(inseam_height_cm, distance_from_wall_cm,
+                                         peak_flow_l_per_min, outlet_diameter_mm,
+                                         target_x_m, target_z_m)
+
+    # Out of reach: the formula has no answer, so search instead.
+    if not in_reach:
+        angle_deg = aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
+                                  outlet_diameter_mm, surfaces, target_x_m, target_z_m)
+        return angle_deg, "search: out of reach"
+
+    # In reach: simulate the formula's peak stream (no aim error). If the
+    # urinal does not catch it, something is in the way, so search instead.
+    user = users.make_user(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, angle_deg)
+    stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm)
+    result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+    if result["result"] != "caught":
+        angle_deg = aim_by_search(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min,
+                                  outlet_diameter_mm, surfaces, target_x_m, target_z_m)
+        return angle_deg, "search: blocked"
+
+    return angle_deg, "formula"

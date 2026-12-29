@@ -201,7 +201,8 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
 - **What we did:** we added `src/population.py`. `make_population()` draws a
   crowd of random users. Each user gets:
   - an inseam height (normal: mean 86.6 cm, standard deviation 4.16 cm);
-  - a standing distance (uniform, 30 to 50 cm, placeholder);
+  - a standing distance (uniform, 30 to 50 cm, placeholder; 10 to 30 cm from
+    the urinal's front edge since Step 3j);
   - a peak flow rate (uniform, 0.4 to 1.9 L/min, placeholder);
   - an outlet diameter (uniform, 3 to 7 mm);
   - an aim error (normal: mean 0, standard deviation 5 degrees, placeholder).
@@ -549,6 +550,20 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   for drainage. In 1000 other designs (seed 5), 1 was rejected, also for
   drainage. The designs themselves are new, because the gene range changed.
 - **Uncertain:** the 300 mm cap itself is still a placeholder.
+
+### Step 3j: Standing distance 10 to 30 cm from the front edge (2026-12-29)
+
+- **What we did:** `STANDING_DISTANCE_RANGE_CM` is now 10 to 30 cm (uniform),
+  measured from the urinal's front edge. It was 30 to 50 cm.
+- **Why:** 30 to 50 cm was first chosen as a distance from the **wall**.
+  Measured from the front edge (Step 3f), it made almost every stream fall
+  short. No published source for standing distance was found, so this is
+  still a placeholder.
+- **Output:** see Step 3m, after the other changes made before the full run.
+  The crowd is drawn in the same order, so every other value of every user
+  is unchanged; only the standing distances move.
+- **Uncertain:** the range is not sourced. How much the results depend on it
+  is **to be tested** with a sensitivity run.
 
 ---
 
@@ -1177,7 +1192,7 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | Value | Placeholder | Why this number | Source |
 |---|---|---|---|
 | `DESIGN_SOURCE_DISTANCE_CM` | 40 | only so the code runs; Step 1's users and the Cornucopia's design point, measured from the wall | not sourced yet (the paper does not state it) |
-| `STANDING_DISTANCE_RANGE_CM` | 30 to 50 (uniform), from the urinal's front | a spread around the 40 cm placeholder, first set when it was measured from the wall; may now be too far | not sourced yet |
+| `STANDING_DISTANCE_RANGE_CM` | 10 to 30 (uniform), from the urinal's front edge | 30 to 50 cm from the front made almost every stream fall short (Step 3f); no published source found | not sourced yet; sensitivity to be tested |
 | `PEAK_FLOW_RANGE_L_PER_MIN` | 0.4 to 1.9 (uniform) | the ends are the paper's tested flow rates; the uniform spread is not sourced | not sourced yet |
 | `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
 | `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |

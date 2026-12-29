@@ -287,8 +287,10 @@ file says *why* each choice was made.
     Cornucopia's from 0.554 to 0.996. Most streams now fall to the floor before
     reaching the lip.
 - **Open:** the 30 to 50 cm range was set around a distance from the wall.
-  Measured from the front it may be much too far; a sourced range is **to be
-  found**. The Cornucopia's design point (5 cm in front of its lip) no longer
+  Measured from the front it was much too far. **Update:** now 10 to 30 cm
+  from the front edge (placeholder: no published source found). A sourced
+  range is **to be found**, and the results' sensitivity to it is **to be
+  tested**. The Cornucopia's design point (5 cm in front of its lip) no longer
   matches where the crowd stands; whether to re-trace it is **to be decided**.
 
 ## D19. Build "no bulge past the lip" into the encoding

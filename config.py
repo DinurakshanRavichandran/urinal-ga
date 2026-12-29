@@ -127,9 +127,10 @@ INSEAM_HEIGHT_SD_CM = ((INSEAM_HEIGHT_95TH_CM - INSEAM_HEIGHT_5TH_CM)
 # point, not from the wall. Real users stand relative to the urinal's front
 # edge, so a deeper urinal does not bring them closer to its lip.
 # [CHOICE] measuring from the front (see docs/DECISIONS.md, D18).
-# [TODO] PLACEHOLDER - NOT a sourced range. Only spread around the
-# DESIGN_SOURCE_DISTANCE_CM placeholder (40 cm) so the code can run.
-STANDING_DISTANCE_RANGE_CM = (30.0, 50.0)
+# [TODO] PLACEHOLDER - NOT a sourced range: no published source was found.
+# 10 to 30 cm in front of the urinal's front edge. How much the results
+# depend on it is to be tested (a sensitivity run with other ranges).
+STANDING_DISTANCE_RANGE_CM = (10.0, 30.0)
 
 # Peak flow rate: uniform between these two values, in litres per minute.
 # [TODO] PLACEHOLDER distribution. The two ends are the paper's lowest and

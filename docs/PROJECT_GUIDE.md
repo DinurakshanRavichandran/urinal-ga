@@ -596,6 +596,43 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   - The paper's 30 degree guarantee is for streams that leave horizontally.
     Once users aim (Step 3l), the crowd's streams no longer do.
 
+### Step 3l: Crowd users aim at the urinal (2026-12-30)
+
+- **What we did:**
+  - New file `src/aiming.py`. For each design, each crowd user picks the launch
+    angle that lands his **peak-flow** stream closest to a target point inside
+    the urinal. The target is halfway along the inner surface from the lip
+    (`AIM_TARGET_FRACTION` = 0.5, a placeholder: "the middle of the inner wall").
+  - The search is a simple loop over angles from −60 to +60 degrees in 1 degree
+    steps. Its streams use a 10 times coarser time step (0.005 s) to save time.
+  - The user's random aim error is added to the best angle.
+  - Every dribble slice leaves at that **same** angle, at its own lower speed,
+    because a man cannot re-aim the dribble (`evaluate.slice_users()`).
+  - `make_population()` no longer gives an aim angle, only the aim error.
+    `evaluate_design()` also returns every user's launch angle.
+  - Step 1 is unchanged: it keeps the paper's horizontal launch.
+  - New test file `tests/test_aiming.py` (4 tests).
+- **Why:** with a horizontal launch, many users never reached the urinal at
+  all, which no real user would accept. Aiming at the peak is what a user can
+  do; the dribble shows what happens when he cannot correct it.
+- **Output:** (300 users, before Step 3m's measurements)
+  - The coarse search picked the same angle as the normal time step for
+    148 of 150 users (5 designs × 30 users); the other 2 differed by 1 step.
+  - On the example design (straight slope), 78% of peak-flow streams are
+    caught, but only 38%, 8% and 0% of the 50%, 25% and 10% slices. The peak
+    streams that still land on the floor belong to users too slow to reach the
+    urinal at any angle (the slowest leave at about 0.17 m/s).
+  - The best angles ranged from −48 to +59 degrees (median about +8).
+  - Scoring became much slower: 22 to 37 s per design (100 s for the
+    Cornucopia), because each user now tries 121 angles. Step 3l-b makes this
+    faster without changing any answer.
+- **Uncertain:**
+  - The target point is a placeholder. Aiming at the middle of the inner wall
+    is a simple guess at how men aim.
+  - Users aim perfectly apart from their random error: they know exactly
+    where their peak flow will land.
+  - The aim range (−60 to +60 degrees) is our choice.
+
 ---
 
 ## 3. File guide
@@ -619,6 +656,8 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 10 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
+| `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
+| `tests/test_aiming.py` | 4 checks of the aiming: the target point, a stream landing near it, the coarse search, one angle for all slices. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
@@ -666,10 +705,12 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - Radius = 0.0025 m, so area = π × 0.0025² = 1.9635 × 10⁻⁵ m².
   - Speed = 1.1667 × 10⁻⁵ / 1.9635 × 10⁻⁵ = **0.594 m/s**.
 
-#### `stream_trajectory(user, outlet_diameter_mm)`
+#### `stream_trajectory(user, outlet_diameter_mm, time_step_s)`
 - **Does:** lists points along the stream every 0.0005 s, until just below
   the floor.
-- **Inputs:** a user dictionary; outlet diameter (mm).
+- **Inputs:** a user dictionary; outlet diameter (mm); the time step (s),
+  normally `TIME_STEP_S` (the default). The aim search passes the coarser
+  `AIM_SEARCH_TIME_STEP_S`.
 - **Outputs:** two numpy arrays, `x_m` and `z_m` (metres).
 - **Why:** the simulator needs the stream as a chain of short straight pieces.
 - **Physics/maths:** projectile motion with no air resistance:
@@ -908,17 +949,69 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Check by hand:** at 60 degrees, sin = 0.8660, and 0.8660^4.32 = **0.537**.
   At 45 degrees it gives **0.224**.
 
+### `src/aiming.py`
+
+#### `aim_target_point(profile_x_m, profile_z_m)`
+- **Does:** finds the point the users aim at: `AIM_TARGET_FRACTION` (0.5) of
+  the way along the inner surface, measured along the surface from the lip.
+- **Inputs:** the profile (arrays, m). **Outputs:** the target's x and z (m).
+- **Why:** "the middle of the inner wall" must be a definite point for every
+  shape, including the Cornucopia, whose surface falls from the lip.
+- **Maths:** add up the lengths of all pieces, √(Δx² + Δz²). Walk from the lip
+  until half that length is reached, then go the right fraction along the
+  piece where it falls.
+- **Check by hand:** test `test_target_is_middle_of_straight_slope`. The
+  straight slope from (0.25, 0.30) to (0, 0.90) has its middle at
+  **(0.125, 0.60)**.
+
+#### `landing_point(user, outlet_diameter_mm, surfaces, time_step_s)`
+- **Does:** finds where a stream first lands on anything (urinal, wall,
+  floor or front face).
+- **Inputs:** a user; outlet diameter (mm); the design's surfaces; time step (s).
+- **Outputs:** the landing point's x and z (m), or None, None if nothing is hit.
+- **Why:** the aim search compares landing points with the target.
+- **Maths:** `first_crossing()` gives the piece and the fraction s along it;
+  the landing point is start + s × (end − start).
+
+#### `best_aim_angle_deg(inseam_height_cm, distance_from_wall_cm, peak_flow_l_per_min, outlet_diameter_mm, surfaces, target_x_m, target_z_m, time_step_s)`
+- **Does:** tries every launch angle from −60 to +60 degrees in 1 degree
+  steps and returns the one whose peak-flow stream lands closest to the target.
+- **Inputs:** the user's height, place, peak flow and outlet; the design's
+  surfaces; the target; the search's time step (default 0.005 s).
+- **Output:** the best angle (degrees above horizontal), before aim error.
+- **Why:** a real user points the stream at the urinal.
+- **Maths:** distance to the target = √((x − x_t)² + (z − z_t)²). A tie keeps
+  the lower angle. With a 0.005 s step a straight piece is within
+  g·t²/8 = 9.81 × 0.005² / 8 = **0.03 mm** of the true curve, so the landing
+  point barely changes.
+- **Check by hand:** test `test_aimed_stream_lands_near_target`: a 4.5 m/s
+  stream from 20 cm in front of the lip lands within 2 cm of the target. Test
+  `test_coarse_search_finds_same_angle_as_fine` checks the coarse step.
+
 ### `src/evaluate.py`
+
+#### `slice_users(user, distance_from_wall_cm, aim_angle_deg)`
+- **Does:** turns one crowd user into their dribble slices: one user per
+  slice, all at the same place and the **same** angle, each with its own
+  share of the peak flow.
+- **Inputs:** a crowd user; where they stand from the wall (cm); their
+  launch angle (degrees). **Output:** a list of (slice user, volume) pairs.
+- **Why:** a man cannot re-aim the dribble, so only its speed falls.
+- **Check by hand:** test `test_dribble_slices_share_one_angle`: peak 1.0 L/min
+  at 12 degrees gives 1.0, 0.75, 0.5, 0.25 and 0.1 L/min, all at 12 degrees.
 
 #### `evaluate_design(profile_x_m, profile_z_m, population)`
 - **Does:** scores one urinal profile on a whole crowd.
 - **Inputs:** the profile (two arrays, m); a list of users from `make_population`.
 - **Output:** a dictionary with `splash_fraction`, `miss_fraction`,
-  `angles_deg` (every caught stream's angle) and `number_of_streams`.
+  `angles_deg` (every caught stream's angle), `aim_angles_deg` (every user's
+  launch angle) and `number_of_streams`.
 - **Why:** this is the score the GA will try to lower.
-- **Maths:** first find the urinal's front with `urinal_front_m()`. Each user
-  stands at front + standing distance from the wall. Then, for each user and
-  each dribble slice i:
+- **Maths:** first find the urinal's front with `urinal_front_m()`, and the
+  target with `aim_target_point()`. Each user stands at front + standing
+  distance from the wall, and aims at best angle + aim error
+  (`best_aim_angle_deg()`). Then, for each user and each dribble slice i
+  (`slice_users()`, all at that one angle):
   - slice flow = peak flow × fraction_i; slice volume v_i = share_i (each user
     voids 1 unit);
   - simulate the stream; if caught, add v_i × relative_splash(angle) to the
@@ -1128,7 +1221,16 @@ and prints PASS or FAIL.
 | `test_same_seed_gives_same_scores` | the bowl scored twice on crowds with seed 3 | identical scores and angles |
 | `test_design_that_catches_nothing_misses_everything` | a urinal with its lip at 2 m | miss 1, splash 0, no angles |
 | `test_urinal_front_is_the_furthest_point` | x = 0.25, 0.30, 0.10, 0 | front 0.30 m |
-| `test_users_stand_in_front_of_the_urinal` | the bowl, then the same bowl 10 cm further from the wall, 40 users | same scores, because the users move with the front |
+| `test_users_stand_in_front_of_the_urinal` | the bowl, then the same bowl 10 cm further from the wall, 40 users | same scores, because the users move with the front (and so does their target) |
+
+### `tests/test_aiming.py`
+
+| Test | What it checks | Known answer |
+|---|---|---|
+| `test_target_is_middle_of_straight_slope` | the slope from (0.25, 0.30) to (0, 0.90) | target (0.125, 0.60) |
+| `test_aimed_stream_lands_near_target` | 86.6 cm, 20 cm in front of the lip, 1.9 L/min through 3 mm | caught, within 2 cm of the target |
+| `test_coarse_search_finds_same_angle_as_fine` | 3 users, search with 0.005 s and with 0.0005 s | the same angle |
+| `test_dribble_slices_share_one_angle` | peak 1.0 L/min at 12 degrees | 5 slices, all at 12 degrees, flows 1.0 × each fraction |
 
 ### `tests/test_step3.py`
 
@@ -1240,6 +1342,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `CORNUCOPIA_CROWD_START_DISTANCE_CM` = 20 | the crowd Cornucopia's design point, in front of its lip | our choice: the median of the standing distance range (10 + 30) / 2 |
 | `CORNUCOPIA_CROWD_START_DROP_CM` = 24 | the crowd Cornucopia's lip drop below its source | our choice: 6 × 20 / 5, so the curve keeps the Step 1 shape; inherits the Step 1 TODO |
 | `CORNUCOPIA_LIP_DISTANCE_CM` = 35 | how far both Cornucopias' lips stick out | our choice: the Step 1 value, 40 − 5 |
+| `AIM_SEARCH_MIN_DEG` = −60, `AIM_SEARCH_MAX_DEG` = 60 | the launch angles a user may choose | our choice: wide enough for fast streams aimed down and slow streams aimed up |
+| `AIM_SEARCH_STEP_DEG` = 1 | gap between angles tried | numerical: small next to the 5 degree aim error |
+| `AIM_SEARCH_TIME_STEP_S` = 0.005 | time step of the aim search's streams only | numerical: 10 times faster; a straight piece stays within 0.03 mm of the curve; checked by a test |
 
 ### Values NOT sourced yet (TODO placeholders)
 
@@ -1254,6 +1359,7 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `LIP_PROJECTION_RANGE_MM` | 100 to 300 | the top end equals the size cap `MAX_PROTRUSION_MM`, so no design is wasted | not sourced yet |
 | `TOP_HEIGHT_RANGE_MM` | 700 to 1300 | always above the lip, and above most stream start heights (0.74 to 0.99 m) | not sourced yet |
 | `MAX_PROTRUSION_MM` | 300 | the practical size cap: how far the urinal may reach into the room | not sourced yet |
+| `AIM_TARGET_FRACTION` | 0.5 | "the middle of the inner wall": halfway along the surface from the lip | not sourced yet (how men aim) |
 | `MIN_DRAIN_SLOPE_DEG` | 5 | only so the code runs | not sourced yet (a plumbing standard or urinal design guide) |
 | `BASELINE_LIP_HEIGHT_MM` | 430 | the paper's upper limit, as a stand-in | not sourced yet for a real bowl |
 | `BASELINE_BOWL_DEPTH_MM` | 350 | only so the code runs | not sourced yet |
@@ -1270,8 +1376,10 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
   drops (the paper mentions drops of 4.4 to 7.2 mm).
 - **Exit speed = flow / outlet area.** This assumes a round outlet with even
   speed across it.
-- **The stream starts horizontally at inseam height.** This follows the paper.
-  In the Step 2 crowd, each user's aim error is added to this.
+- **The stream starts at inseam height.** In Step 1 it leaves horizontally,
+  as in the paper. In the crowd (since Step 3l) each user aims his peak flow
+  at the middle of the inner wall, plus his aim error, and cannot re-aim the
+  dribble: every slice leaves at the same angle.
 - **Every user voids the same volume.** So each dribble slice's volume share
   acts directly as its weight in the scores.
 - **The outlet keeps its size as the flow falls.** So a dribble slice at 10%
@@ -1322,6 +1430,14 @@ python -m tests.test_step3
 ```
 
 **Correct output:** thirteen `PASS` lines, then `13 of 13 tests passed`.
+
+The aiming tests:
+
+```
+python -m tests.test_aiming
+```
+
+**Correct output:** four `PASS` lines, then `4 of 4 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 5 minutes, including about 1 minute to make the designs):
@@ -1408,6 +1524,14 @@ column (Cornucopia) has a green stream wherever a 50th percentile stream lands.
   (g / 2v²) r², which means k = g / (2v²).
 - **Q: What does the simulation ignore?**
   A: Air drag, the stream breaking into drops, and sideways aim.
+- **Q: How do users aim?**
+  A: For each design, each user tries launch angles from −60 to +60 degrees
+  and keeps the one that lands his peak flow closest to the middle of the
+  inner wall. His random aim error is added. The dribble leaves at the same
+  angle but slower, because a man cannot re-aim it, so the dribble falls short.
+- **Q: Why does Step 1 not aim?**
+  A: Step 1 checks the simulator against the paper, which uses horizontal
+  streams. Keeping that check unchanged shows the simulator still matches.
 
 ### Geometry
 - **Q: Why control points?**

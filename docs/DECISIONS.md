@@ -359,3 +359,31 @@ file says *why* each choice was made.
   metre (Step 1 version: 1.5 to 24). Its 30 degree property holds only for
   horizontal streams, so with aiming users (D22) it is no longer guaranteed;
   how close it stays is **to be tested** (see Step 3m in the guide).
+
+## D22. Crowd users aim their peak flow at the middle of the inner wall
+
+- **Chosen:** for each design, each crowd user picks the launch angle (−60 to
+  +60 degrees, 1 degree steps) that lands his peak-flow stream closest to a
+  target halfway along the inner surface (`AIM_TARGET_FRACTION` = 0.5,
+  placeholder). His random aim error is added. All dribble slices leave at
+  that same angle at their own lower speed. Step 1 keeps the paper's
+  horizontal launch.
+- **Alternatives:**
+  - horizontal launch for everyone (the paper's model, used until now);
+  - re-aim every dribble slice (a man cannot do this);
+  - aim straight at the target (ignores that the stream falls);
+  - a faster search: coarse then fine angles, or the projectile formula for
+    the angle through a point (the formula ignores what the stream hits first).
+- **Reason:** real users point the stream at the urinal; with a horizontal
+  launch, many slow streams never reached any design. A plain loop over
+  angles is simple to check and always finds the best angle to within 1
+  degree, which is small next to the 5 degree aim error.
+- **Search time step:** the search's streams use 0.005 s instead of 0.0005 s
+  (10 times faster). A straight piece then stays within 0.03 mm of the curve.
+  The same angle was found for 148 of 150 users on 5 designs; the other 2
+  differed by 1 degree. Test `test_coarse_search_finds_same_angle_as_fine`.
+- **Evidence:** test `test_aimed_stream_lands_near_target` (within 2 cm).
+  On the example design, 78% of peak streams are caught against 38% to 0% of
+  the weaker slices. The target point, and whether men aim like this, are
+  **to be sourced**; how much the target fraction changes the GA's answer is
+  **to be tested**.

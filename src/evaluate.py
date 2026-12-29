@@ -16,13 +16,47 @@ carries its share of 1 unit. Volume shares therefore act as weights.
 Where users stand: each user's standing distance is measured from the FRONT
 of the urinal (its furthest point from the wall), so every user stands the
 same distance in front of every design, however deep the design is.
+
+How users aim (src/aiming.py): for each design, each user picks the launch
+angle that lands his PEAK-flow stream closest to a target inside the urinal,
+and his aim error is added on top. Every dribble slice leaves at that SAME
+angle, but at its own lower speed: a user cannot re-aim the dribble.
 """
 
 import config
+from src import aiming
 from src import simulator
 from src import splash_model
 from src import stream
 from src import users
+
+
+def slice_users(user, distance_from_wall_cm, aim_angle_deg):
+    """
+    The dribble slices of one crowd user, each as a user of its own.
+
+    Inputs:
+        user                  - a crowd user dictionary from population.make_population().
+        distance_from_wall_cm - where the user stands, from the wall, in cm.
+        aim_angle_deg         - the user's launch angle (best aim plus aim error),
+                                in degrees above horizontal.
+    Output:
+        list of (slice_user, volume) pairs, one per dribble slice: slice_user
+        is a users.make_user() dictionary with the slice's flow rate (a
+        fraction of the peak flow) and the SAME aim angle for every slice;
+        volume is the slice's share of the void.
+    """
+    slices = []
+    for slice_index in range(len(config.DRIBBLE_FLOW_FRACTIONS)):
+        flow_fraction = config.DRIBBLE_FLOW_FRACTIONS[slice_index]
+        volume = config.DRIBBLE_VOLUME_SHARES[slice_index]
+
+        # Same height, place and angle; only the flow (and so the speed) falls.
+        slice_flow_l_per_min = user["flow_rate_l_per_min"] * flow_fraction
+        slice_user = users.make_user(user["inseam_height_cm"], distance_from_wall_cm,
+                                     slice_flow_l_per_min, aim_angle_deg)
+        slices.append((slice_user, volume))
+    return slices
 
 
 def evaluate_design(profile_x_m, profile_z_m, population):
@@ -46,34 +80,38 @@ def evaluate_design(profile_x_m, profile_z_m, population):
             "miss_fraction"     - missed volume / total volume (0 to 1).
             "angles_deg"        - list of impact angles of every caught
                                   stream, in degrees (for plots).
+            "aim_angles_deg"    - list of every user's launch angle (best aim
+                                  plus aim error), in degrees.
             "number_of_streams" - how many streams were simulated.
     """
     total_volume = 0.0
     missed_volume = 0.0
     splash_volume = 0.0
     angles_deg = []
+    aim_angles_deg = []
     number_of_streams = 0
 
     # The front edge of this urinal, in cm from the wall. Every user stands
     # their standing distance in front of it.
     front_cm = simulator.urinal_front_m(profile_x_m) / config.CM_TO_M
 
+    # What the users aim at, and the surfaces used by the aim search (built
+    # once here, not once per angle).
+    target_x_m, target_z_m = aiming.aim_target_point(profile_x_m, profile_z_m)
+    surfaces = simulator.build_surfaces(profile_x_m, profile_z_m)
+
     for user in population:
         distance_from_wall_cm = front_cm + user["standing_distance_cm"]
 
-        for slice_index in range(len(config.DRIBBLE_FLOW_FRACTIONS)):
-            flow_fraction = config.DRIBBLE_FLOW_FRACTIONS[slice_index]
-            volume = config.DRIBBLE_VOLUME_SHARES[slice_index]
+        # Aim the peak flow at the target, then add this user's aim error.
+        best_angle_deg = aiming.best_aim_angle_deg(user["inseam_height_cm"], distance_from_wall_cm,
+                                                   user["flow_rate_l_per_min"],
+                                                   user["outlet_diameter_mm"], surfaces,
+                                                   target_x_m, target_z_m)
+        aim_angle_deg = best_angle_deg + user["aim_error_deg"]
+        aim_angles_deg.append(aim_angle_deg)
 
-            # The user, placed in front of this urinal, with a flow rate that
-            # is this slice's share of their peak flow. Everything else about
-            # them stays the same.
-            slice_flow_l_per_min = user["flow_rate_l_per_min"] * flow_fraction
-            slice_user = users.make_user(user["inseam_height_cm"],
-                                         distance_from_wall_cm,
-                                         slice_flow_l_per_min,
-                                         user["aim_angle_deg"])
-
+        for slice_user, volume in slice_users(user, distance_from_wall_cm, aim_angle_deg):
             # Simulate this slice as one stream.
             stream_x_m, stream_z_m = stream.stream_trajectory(slice_user,
                                                               user["outlet_diameter_mm"])
@@ -94,6 +132,7 @@ def evaluate_design(profile_x_m, profile_z_m, population):
         "splash_fraction": splash_volume / total_volume,
         "miss_fraction": missed_volume / total_volume,
         "angles_deg": angles_deg,
+        "aim_angles_deg": aim_angles_deg,
         "number_of_streams": number_of_streams,
     }
     return scores

@@ -46,6 +46,7 @@ Run the tests:
 python -m tests.test_simulator
 python -m tests.test_step2
 python -m tests.test_step3
+python -m tests.test_aiming
 ```
 
 Run Step 1. It prints one results table per outlet diameter and urinal,
@@ -88,6 +89,7 @@ Run all commands from the project folder (the folder this README is in).
 | `src/chromosome.py` | The 7-gene chromosome and its decoding into a profile |
 | `src/constraints.py` | Lists the rules a design breaks (bounds, protrusion, self-crossing, drainage) |
 | `src/sampling.py` | Latin hypercube sampling of valid designs |
+| `src/aiming.py` | How crowd users aim their peak flow at the middle of the urinal |
 | `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
 | `src/ga.py` | Placeholder for the genetic algorithm |
 | `src/surrogate.py` | Placeholder for the ML surrogate |
@@ -96,6 +98,7 @@ Run all commands from the project folder (the folder this README is in).
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
 | `run_step2.py` | Scores the bowl and the Cornucopia on the crowd and plots their impact angles |
 | `tests/test_step3.py` | Checks of the chromosome, constraints and sampling |
+| `tests/test_aiming.py` | Checks of the aiming |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |

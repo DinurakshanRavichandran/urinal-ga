@@ -37,7 +37,7 @@ def exit_speed_m_per_s(flow_rate_l_per_min, outlet_diameter_mm):
     return speed_m_per_s
 
 
-def stream_trajectory(user, outlet_diameter_mm):
+def stream_trajectory(user, outlet_diameter_mm, time_step_s=config.TIME_STEP_S):
     """
     Points along the stream, from the body until just below the floor.
 
@@ -45,6 +45,9 @@ def stream_trajectory(user, outlet_diameter_mm):
         user               - a user dictionary from users.make_user().
         outlet_diameter_mm - diameter of the stream at the outlet, in mm
                              (one of config.URETHRA_OUTLET_DIAMETERS_MM).
+        time_step_s        - time between two points, in seconds. Normally
+                             config.TIME_STEP_S; the aim search uses the
+                             coarser config.AIM_SEARCH_TIME_STEP_S.
 
     Outputs:
         x_m - numpy array of horizontal distances from the wall, in metres.
@@ -66,9 +69,9 @@ def stream_trajectory(user, outlet_diameter_mm):
     # slows it / speeds it downwards (z = z0 + v*t - g*t^2/2).
     x_list_m = []
     z_list_m = []
-    number_of_steps = int(config.MAX_TIME_S / config.TIME_STEP_S)
+    number_of_steps = int(config.MAX_TIME_S / time_step_s)
     for step in range(number_of_steps + 1):
-        time_s = step * config.TIME_STEP_S
+        time_s = step * time_step_s
         x_m = user["exit_x_m"] + velocity_x_m_per_s * time_s
         z_m = (user["exit_z_m"]
                + velocity_z_m_per_s * time_s

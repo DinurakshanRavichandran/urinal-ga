@@ -389,6 +389,13 @@ file says *why* each choice was made.
   the 36 that land on the target, 31 agree and 5 differ because the search
   chose the high lob. Whether "blocked" should mean "does not land on the
   target" rather than "not caught" is **to be decided**.
+- **Landing gate** (replaced the agreement gate): 36 of 57 clear users'
+  formula streams (63.2%) land within 2 cm of the target; 95% was required.
+  All 21 failures are on one design whose inner wall overhangs the target;
+  every free path passes within 1 mm of it. So the formula is right, and the
+  **target definition** (halfway along the surface) is the problem: it can be
+  hidden from the user. A visible target is **to be decided** (see
+  `docs/OVERNIGHT_REPORT.md`).
 - **Alternatives:**
   - horizontal launch for everyone (the paper's model, used until now);
   - re-aim every dribble slice (a man cannot do this);

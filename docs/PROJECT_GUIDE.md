@@ -761,6 +761,17 @@ This choice is open: see `docs/DECISIONS.md`, D12.
     search chose the high lob, which also lands on the target.
 - **Uncertain:** "blocked" here means "not caught". A stream caught short of
   the target counts as clear, although the formula did not hit the target.
+- **Later the same night:** the 1 degree agreement gate was replaced by a
+  **landing gate** (at least 95% of clear users' formula streams land within
+  2 cm of the target). `check_aiming.py` now reports it: **36 of 57 (63.2%),
+  FAIL**. All 21 failures are on one profile ("design 1" of the check), whose
+  inner wall bulges out to 19.4 cm just above the target (17.1 cm from the
+  wall, 53.9 cm high). The streams are caught 4 to 8 cm above the target, on
+  the overhang. Every formula stream's free path passes within 1 mm of the
+  target, so the formula, its units, its start point and the sign of y are
+  right: the cause is the **target definition**, which can put the target
+  where the user cannot see it. Even the search lands only 3.4 to 4.3 cm
+  from it there. See `docs/OVERNIGHT_REPORT.md`.
 
 ---
 
@@ -1479,11 +1490,12 @@ and prints PASS or FAIL.
 
 #### `main()`
 - **Does:** for the first 30 crowd users on each profile, sorts each user
-  into out of reach, blocked (formula stream not caught) or clear, runs the
-  search for the clear users, and prints how many agree with the formula
-  within 1 degree, with PASS if at least 95% do.
-- **Check:** with the current placeholders it prints 93, 0 and 57, and
-  34 of 57 (59.6%), FAIL.
+  into out of reach, blocked (formula stream not caught) or clear. For the
+  clear users it applies the **landing gate**: PASS if at least 95% of their
+  formula-aimed peak streams land within 2 cm of the target. For information
+  it also prints how many agree with the search within 1 degree.
+- **Check:** with the current placeholders it prints 93, 0 and 57; landing
+  gate 36 of 57 (63.2%), FAIL; agreement 34 of 57 (59.6%).
 
 ### `check_crowd_size.py`
 
@@ -1664,8 +1676,9 @@ Check the aiming formula against the search (a few seconds):
 python check_aiming.py
 ```
 
-**Correct output:** 150 users: 93 out of reach, 0 blocked, 57 clear; 34 of 57
-(59.6%) agree within 1 degree; `FAIL: fewer than 95% agree`.
+**Correct output:** 150 users: 93 out of reach, 0 blocked, 57 clear; landing
+gate 36 of 57 (63.2%) within 2 cm, `FAIL: fewer than 95% land on the target`;
+agreement with the search 34 of 57 (59.6%).
 
 Check the crowd size (with aiming; see `docs/OVERNIGHT_REPORT.md` for the time):
 

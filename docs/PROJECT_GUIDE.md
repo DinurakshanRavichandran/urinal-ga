@@ -730,10 +730,10 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 #### `make_population(number_of_users, seed)`
 - **Does:** makes a list of random users. Each is a dictionary with
   `inseam_height_cm`, `standing_distance_cm` (from the urinal's **front**),
-  the **peak** flow rate in `flow_rate_l_per_min`, `aim_angle_deg`,
-  `outlet_diameter_mm` and `aim_error_deg`. A crowd user has no exit point
-  yet: where they stand from the wall depends on the design, so
-  `evaluate_design()` places them.
+  the **peak** flow rate in `flow_rate_l_per_min`, `outlet_diameter_mm` and
+  `aim_error_deg`. A crowd user has no exit point or aim angle yet: where
+  they stand from the wall and where they aim depend on the design, so
+  `evaluate_design()` places them and aims for them.
 - **Inputs:** how many users; a seed (a whole number).
 - **Output:** a list of user dictionaries.
 - **Why:** one shape must suit a whole crowd. The seed makes the crowd the
@@ -745,7 +745,8 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
     mean, so sd = (93.3 − 79.6) / (2 × 1.645) = 13.7 / 3.29 = **4.16 cm**.
   - Standing distance, peak flow and outlet diameter: uniform between the two
     ends of their ranges in `config.py`.
-  - Aim angle = 0 + aim error, where aim error ~ Normal(0, 5) degrees.
+  - Aim error ~ Normal(0, 5) degrees. It is added to the angle the user aims
+    at for each design (see `src/aiming.py`).
     Positive means upwards.
   - The values are drawn in the same order for every user, so the same seed
     always gives the same numbers.

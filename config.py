@@ -312,6 +312,30 @@ CORNUCOPIA_DESIGN_HEIGHT_CM = INSEAM_HEIGHT_50TH_CM
 CORNUCOPIA_START_DISTANCE_CM = 5.0
 CORNUCOPIA_START_DROP_CM = 6.0
 
+# The Cornucopia used with the CROWD (Step 2 onwards) is traced again, for the
+# median user standing at the median standing distance. The Step 1 version
+# above stays as it is, so the Step 1 check against the paper is unchanged.
+#
+# Distance of its design source point in front of the lip, in cm.
+# [CHOICE] the median of the crowd's standing distance: the middle of the
+# uniform range (10 + 30) / 2 = 20 cm. The source height is the median inseam
+# height, CORNUCOPIA_DESIGN_HEIGHT_CM, as in Step 1.
+CORNUCOPIA_CROWD_START_DISTANCE_CM = (STANDING_DISTANCE_RANGE_CM[0]
+                                      + STANDING_DISTANCE_RANGE_CM[1]) / 2.0
+
+# Drop of its lip below the source point, in cm.
+# [CHOICE] scaled with the start distance, 6 x 20 / 5 = 24 cm, so the curve
+# starts at the same angle from the source as the Step 1 version and keeps its
+# shape. (Keeping a 6 cm drop would put the lip at 80.6 cm, and only streams
+# faster than about 1.8 m/s would clear it.) It inherits the Step 1 TODO.
+CORNUCOPIA_CROWD_START_DROP_CM = (CORNUCOPIA_START_DROP_CM * CORNUCOPIA_CROWD_START_DISTANCE_CM
+                                  / CORNUCOPIA_START_DISTANCE_CM)
+
+# How far both Cornucopias' lips stick out from the wall, in cm.
+# [CHOICE] the same as the Step 1 version: 40 - 5 = 35 cm. So the crowd
+# version differs only in where its design point is.
+CORNUCOPIA_LIP_DISTANCE_CM = DESIGN_SOURCE_DISTANCE_CM - CORNUCOPIA_START_DISTANCE_CM
+
 # Size of each small horizontal Euler step when tracing the curve, in mm.
 # [NUMERICAL] small enough that the traced curve is smooth.
 CORNUCOPIA_STEP_MM = 0.5

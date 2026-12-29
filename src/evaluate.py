@@ -32,7 +32,7 @@ def evaluate_design(profile_x_m, profile_z_m, population):
     Inputs:
         profile_x_m, profile_z_m - the urinal profile, in metres
                                    (from geometry.build_profile() or
-                                   geometry.cornucopia_profile()).
+                                   geometry.cornucopia_profile_crowd()).
         population               - list of user dictionaries from
                                    population.make_population(). Must not be empty.
 

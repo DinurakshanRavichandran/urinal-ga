@@ -565,6 +565,37 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** the range is not sourced. How much the results depend on it
   is **to be tested** with a sensitivity run.
 
+### Step 3k: A Cornucopia traced for the crowd (2026-12-29)
+
+- **What we did:**
+  - The tracing code is now `trace_cornucopia()`, which takes the design
+    source point and the lip's position as inputs.
+  - `cornucopia_profile_step1()` is the old Cornucopia, unchanged, used only
+    by Step 1 and its tests.
+  - `cornucopia_profile_crowd()` is traced for the median user (86.6 cm)
+    standing at the median standing distance, 20 cm in front of the lip. Its
+    lip drop is scaled with that distance (6 × 20 / 5 = 24 cm) so the curve
+    keeps the Step 1 shape, and its lip is 35 cm from the wall, like the Step 1
+    version. `run_step2.py`, the crowd tests and the scripts use it.
+  - One new test: streams from its own design point hit it at 30 degrees.
+- **Why:** the Step 1 Cornucopia was traced for a user 5 cm in front of its
+  lip, but the crowd stands 10 to 30 cm in front. A fair baseline should be
+  designed for where the crowd stands.
+- **Output:**
+  - Step 1's output is unchanged (only the placeholder list it prints differs).
+  - The crowd Cornucopia's lip is at 62.6 cm, and it meets the wall at
+    39.9 cm (the Step 1 version: 80.6 cm and 63.3 cm).
+  - It catches horizontal streams from its design point only when k is between
+    about 1.5 and 6 per metre. At the lip, k = 0.24 / 0.20² = 6.0; at the wall
+    end, k = (0.866 − 0.399) / 0.55² = 1.54. The Step 1 version catches
+    k from about 1.5 to 24. Standing further back narrows the window.
+- **Uncertain:**
+  - Scaling the lip drop is our choice. Keeping 6 cm instead would put the lip
+    at 80.6 cm, and only streams faster than about 1.8 m/s would clear it.
+  - Its lip sticks out 35 cm, more than the 30 cm cap on our designs.
+  - The paper's 30 degree guarantee is for streams that leave horizontally.
+    Once users aim (Step 3l), the crowd's streams no longer do.
+
 ---
 
 ## 3. File guide
@@ -586,7 +617,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
-| `tests/test_simulator.py` | 9 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
+| `tests/test_simulator.py` | 10 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
@@ -724,11 +755,12 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - sin t = √(1 − 0.6944) = 0.5528.
   - Offset = 0.35 × (1 − 0.5528) = **0.1565 m**.
 
-#### `cornucopia_profile()`
+#### `trace_cornucopia(source_height_m, source_distance_m, start_distance_m, start_drop_m)`
 - **Does:** traces the paper's Cornucopia wall, so that every horizontal
   stream from the design point meets it at 30 degrees.
-- **Inputs:** none (reads `CORNUCOPIA_*` and `DESIGN_SOURCE_DISTANCE_CM` from `config.py`).
-- **Outputs:** arrays `x_m`, `z_m` (701 points, m), from the lip to the wall.
+- **Inputs:** the design source point's height and distance from the wall;
+  the lip's horizontal distance from the source and its drop below it (all m).
+- **Outputs:** arrays `x_m`, `z_m` (m), from the lip to the wall.
 - **Why:** it is the paper's answer to the problem, so the simulator must
   reproduce its 30 degrees. That is our validation.
 - **Physics/maths:**
@@ -746,6 +778,24 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
   - 2z/r = 2.4, and atan(2.4) = 67.38 degrees.
   - 67.38 − 30 = 37.38 degrees, and tan(37.38) = 0.7640.
   - New z = 0.06 + 0.7640 × 0.0005 = **0.060382 m**, at r = 0.0505 m.
+
+#### `cornucopia_profile_step1()`
+- **Does:** the Step 1 Cornucopia: `trace_cornucopia` for a source at 86.6 cm,
+  40 cm from the wall, with the lip 5 cm from it and 6 cm below it.
+- **Inputs:** none (reads `config.py`). **Outputs:** 701 points, from the lip
+  (0.35, 0.806) to the wall (0, 0.633).
+- **Why:** the check against the paper in Step 1 needs this exact shape.
+
+#### `cornucopia_profile_crowd()`
+- **Does:** the crowd's Cornucopia: `trace_cornucopia` for the median user,
+  20 cm in front of the lip, with the lip 24 cm below the source and 35 cm
+  from the wall. So the source is 35 + 20 = 55 cm from the wall.
+- **Inputs:** none (reads `config.py`). **Outputs:** 702 points, from the lip
+  (0.35, 0.626) to the wall (0, 0.399).
+- **Why:** a baseline designed for where the crowd stands.
+- **Check by hand:** the start angle is the same as Step 1's: 2 × 0.24 / 0.20
+  = 2.4, as 2 × 0.06 / 0.05 = 2.4. So the first step is the Step 1 step, 4
+  times larger in r and z.
 
 ### `src/simulator.py`
 
@@ -1059,6 +1109,7 @@ and prints PASS or FAIL.
 | `test_stream_aimed_away_misses` | aimed away from the wall | missed, lands on floor |
 | `test_stream_below_lip_misses` | starts below the lip | missed |
 | `test_cornucopia_hit_at_30_degrees_from_design_point` | 2 speeds from the design point | 30 ± 2 degrees |
+| `test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point` | the crowd Cornucopia; 1.4 and 1.9 L/min, 5 mm, horizontal, from 55 cm | caught at 30 ± 2 degrees |
 | `test_placeholder_splash_model_anchor_points` | splash curve ends | 1 at 90 degrees, 0.05 at 30 degrees |
 | `test_fast_first_crossing_matches_brute_force` | fast hit search on 5 users × 2 urinals | exactly the same as checking every pair |
 | `test_outlet_sensitivity_cases_inside_sourced_range` | each of [3, 5, 7] mm | inside 2 to 10.5 mm |
@@ -1186,6 +1237,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `DATASET_SIZE` = 2000 | number of random designs scored for the ML training data | numerical: a starting size |
 | `DATASET_CROWD_SIZE` = 300 | crowd size for the dataset (the first 300 users of the seed-42 crowd) | numerical, to save time; checked by `check_crowd_size.py` |
 | `DATASET_DESIGN_SEED` = 1, `CROWD_CHECK_SEED` = 7, `CROWD_CHECK_DESIGNS` = 20 | seeds and size for random designs | numerical choice |
+| `CORNUCOPIA_CROWD_START_DISTANCE_CM` = 20 | the crowd Cornucopia's design point, in front of its lip | our choice: the median of the standing distance range (10 + 30) / 2 |
+| `CORNUCOPIA_CROWD_START_DROP_CM` = 24 | the crowd Cornucopia's lip drop below its source | our choice: 6 × 20 / 5, so the curve keeps the Step 1 shape; inherits the Step 1 TODO |
+| `CORNUCOPIA_LIP_DISTANCE_CM` = 35 | how far both Cornucopias' lips stick out | our choice: the Step 1 value, 40 − 5 |
 
 ### Values NOT sourced yet (TODO placeholders)
 
@@ -1250,7 +1304,7 @@ python -m tests.test_simulator
 python run_step1.py
 ```
 
-**Correct test output:** nine `PASS` lines, then `9 of 9 tests passed`. Any
+**Correct test output:** ten `PASS` lines, then `10 of 10 tests passed`. Any
 `FAIL` means something is broken; the script then exits with code 1.
 
 The Step 2 tests run the same way:

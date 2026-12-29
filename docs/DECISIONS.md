@@ -335,3 +335,27 @@ file says *why* each choice was made.
   drainage), against 2501 before. Test `test_lip_projection_bound_within_size_cap`
   keeps the bound at or below the cap. The 300 mm cap itself is **to be
   sourced**.
+
+## D21. Re-trace the Cornucopia for the crowd; keep the Step 1 version
+
+- **Chosen:** two Cornucopias. `cornucopia_profile_step1()` is unchanged and
+  used only for the Step 1 check against the paper. `cornucopia_profile_crowd()`
+  is the crowd baseline: traced for the median user (86.6 cm) at the median
+  standing distance, 20 cm in front of its lip. Its lip drop is scaled to
+  24 cm (6 × 20 / 5) so the curve keeps the Step 1 shape, and its lip is 35 cm
+  from the wall, as before.
+- **Alternatives:**
+  - one Cornucopia for both (the Step 1 one): designed for a user 5 cm from
+    its lip, far from where the crowd stands;
+  - keep the 6 cm lip drop: the lip would be at 80.6 cm, and only streams
+    faster than about 1.8 m/s would clear it;
+  - re-trace at the 30 cm size cap of our designs instead of 35 cm.
+- **Reason:** a baseline should be designed for the people it is tested on,
+  as the paper designed its Cornucopia for its users. Keeping the Step 1
+  version keeps the Step 1 validation unchanged.
+- **Evidence:** test `test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point`
+  (30 ± 2 degrees from its design point). Step 1's output is unchanged. From
+  20 cm away it only catches horizontal streams with k from about 1.5 to 6 per
+  metre (Step 1 version: 1.5 to 24). Its 30 degree property holds only for
+  horizontal streams, so with aiming users (D22) it is no longer guaranteed;
+  how close it stays is **to be tested** (see Step 3m in the guide).

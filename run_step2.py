@@ -100,7 +100,7 @@ def main():
     # The two designs to compare.
     control_offsets_m, lip_height_m, top_height_m = geometry.baseline_bowl_offsets()
     bowl_x_m, bowl_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
-    cornucopia_x_m, cornucopia_z_m = geometry.cornucopia_profile()
+    cornucopia_x_m, cornucopia_z_m = geometry.cornucopia_profile_crowd()
     design_names = ["Baseline bowl", "Cornucopia"]
     design_profiles = [(bowl_x_m, bowl_z_m), (cornucopia_x_m, cornucopia_z_m)]
     design_colours = [BOWL_COLOUR, CORNUCOPIA_COLOUR]

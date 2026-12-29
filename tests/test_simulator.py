@@ -89,7 +89,7 @@ def test_stream_below_lip_misses():
 
 def test_cornucopia_hit_at_30_degrees_from_design_point():
     """Streams from the Cornucopia's design source point should hit it at 30 +/- 2 degrees."""
-    profile_x_m, profile_z_m = geometry.cornucopia_profile()
+    profile_x_m, profile_z_m = geometry.cornucopia_profile_step1()
 
     # Two different stream speeds from the design source point (median
     # height, standing distance from config), both leaving horizontally.
@@ -99,6 +99,24 @@ def test_cornucopia_hit_at_30_degrees_from_design_point():
         user = users.make_user(config.CORNUCOPIA_DESIGN_HEIGHT_CM,
                                config.DESIGN_SOURCE_DISTANCE_CM, 0.7, 0.0)
         stream_x_m, stream_z_m = stream.stream_trajectory(user, outlet_diameter_mm)
+        result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
+        assert result["result"] == "caught"
+        assert abs(result["angle_deg"] - config.CRITICAL_ANGLE_DEG) < 2.0
+
+
+def test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point():
+    """The re-traced Cornucopia: streams from the median user, 20 cm in front of its lip, hit at 30 +/- 2 degrees."""
+    profile_x_m, profile_z_m = geometry.cornucopia_profile_crowd()
+
+    # The design point: median inseam height, the median standing distance
+    # in front of the lip. Horizontal streams of two speeds that reach it:
+    # from 20 cm away it only catches streams with k between about 1.5 and
+    # 6 per metre (1.4 and 1.9 L/min through 5 mm give k = 3.5 and 1.9).
+    distance_from_wall_cm = config.CORNUCOPIA_LIP_DISTANCE_CM + config.CORNUCOPIA_CROWD_START_DISTANCE_CM
+    for flow_rate_l_per_min in [1.4, 1.9]:
+        user = users.make_user(config.CORNUCOPIA_DESIGN_HEIGHT_CM, distance_from_wall_cm,
+                               flow_rate_l_per_min, 0.0)
+        stream_x_m, stream_z_m = stream.stream_trajectory(user, 5.0)
         result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
         assert result["result"] == "caught"
         assert abs(result["angle_deg"] - config.CRITICAL_ANGLE_DEG) < 2.0
@@ -137,7 +155,7 @@ def test_fast_first_crossing_matches_brute_force():
     """The box-test shortcut must find exactly the same hit as checking every pair."""
     control_offsets_m, lip_height_m, top_height_m = geometry.baseline_bowl_offsets()
     bowl_x_m, bowl_z_m = geometry.build_profile(control_offsets_m, lip_height_m, top_height_m)
-    cornucopia_x_m, cornucopia_z_m = geometry.cornucopia_profile()
+    cornucopia_x_m, cornucopia_z_m = geometry.cornucopia_profile_step1()
     profiles = [(bowl_x_m, bowl_z_m), (cornucopia_x_m, cornucopia_z_m)]
 
     # A mix of users: caught, falling short, flying over, aimed away.
@@ -173,6 +191,7 @@ if __name__ == "__main__":
         test_stream_aimed_away_misses,
         test_stream_below_lip_misses,
         test_cornucopia_hit_at_30_degrees_from_design_point,
+        test_crowd_cornucopia_hit_at_30_degrees_from_its_design_point,
         test_placeholder_splash_model_anchor_points,
         test_fast_first_crossing_matches_brute_force,
         test_outlet_sensitivity_cases_inside_sourced_range,

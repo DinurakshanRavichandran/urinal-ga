@@ -141,10 +141,10 @@ def baseline_bowl_offsets():
     return control_offsets_m, lip_height_m, top_height_m
 
 
-def cornucopia_profile():
+def trace_cornucopia(source_height_m, source_distance_m, start_distance_m, start_drop_m):
     """
-    Side profile of the paper's Cornucopia, traced so that every stream from
-    the design source point meets it at the critical angle (30 degrees).
+    Side profile of the paper's Cornucopia, traced so that every horizontal
+    stream from a design source point meets it at the critical angle (30 degrees).
 
     How it works (paper, Eqs. 1 and 4):
       Put the origin at the design source point. Let r be the horizontal
@@ -169,19 +169,20 @@ def cornucopia_profile():
       trace it with Euler steps: from the current point, take a small step
       in r and move z by (slope * step). Repeat until the wall is reached.
 
-    Inputs:  none (reads the CORNUCOPIA_* and DESIGN_SOURCE_DISTANCE_CM values in config.py).
+    Inputs:
+        source_height_m   - height of the design source point above the floor, in metres.
+        source_distance_m - distance of the design source point from the wall, in metres.
+        start_distance_m  - horizontal distance from the source point to the
+                            lip (towards the wall), in metres.
+        start_drop_m      - drop of the lip below the source point, in metres.
     Outputs:
         x_m - numpy array of distances from the wall, in metres.
         z_m - numpy array of heights above the floor, in metres.
         Point 0 is the lip; the last point is on the wall (x = 0).
     """
-    # Where the design source point is, in the wall/floor coordinates.
-    source_height_m = config.CORNUCOPIA_DESIGN_HEIGHT_CM * config.CM_TO_M
-    source_distance_m = config.DESIGN_SOURCE_DISTANCE_CM * config.CM_TO_M
-
     # Start point of the curve (the lip), in the source coordinates (r, z down).
-    r_m = config.CORNUCOPIA_START_DISTANCE_CM * config.CM_TO_M
-    z_down_m = config.CORNUCOPIA_START_DROP_CM * config.CM_TO_M
+    r_m = start_distance_m
+    z_down_m = start_drop_m
     step_m = config.CORNUCOPIA_STEP_MM * config.MM_TO_M
     critical_angle_rad = math.radians(config.CRITICAL_ANGLE_DEG)
 
@@ -213,3 +214,45 @@ def cornucopia_profile():
     x_array_m = np.array(x_list_m)
     z_array_m = np.array(z_list_m)
     return x_array_m, z_array_m
+
+
+def cornucopia_profile_step1():
+    """
+    The Step 1 Cornucopia: traced for the design source point used in the
+    Step 1 check against the paper (median inseam height, 40 cm from the
+    wall; the lip 5 cm from the source towards the wall, and 6 cm below it).
+
+    Inputs:  none (reads CORNUCOPIA_DESIGN_HEIGHT_CM, DESIGN_SOURCE_DISTANCE_CM,
+             CORNUCOPIA_START_DISTANCE_CM and CORNUCOPIA_START_DROP_CM in config.py).
+    Outputs: x_m, z_m - numpy arrays in metres, from the lip to the wall
+             (see trace_cornucopia).
+    """
+    source_height_m = config.CORNUCOPIA_DESIGN_HEIGHT_CM * config.CM_TO_M
+    source_distance_m = config.DESIGN_SOURCE_DISTANCE_CM * config.CM_TO_M
+    start_distance_m = config.CORNUCOPIA_START_DISTANCE_CM * config.CM_TO_M
+    start_drop_m = config.CORNUCOPIA_START_DROP_CM * config.CM_TO_M
+    return trace_cornucopia(source_height_m, source_distance_m, start_distance_m, start_drop_m)
+
+
+def cornucopia_profile_crowd():
+    """
+    The Cornucopia used as a baseline for the crowd: traced for the median
+    user (median inseam height) standing at the median standing distance in
+    front of its lip (20 cm). Its lip is as far from the wall as the Step 1
+    version's (35 cm), and its lip drop is scaled so the curve has the same
+    shape as the Step 1 version.
+
+    Inputs:  none (reads CORNUCOPIA_DESIGN_HEIGHT_CM, CORNUCOPIA_LIP_DISTANCE_CM,
+             CORNUCOPIA_CROWD_START_DISTANCE_CM and CORNUCOPIA_CROWD_START_DROP_CM
+             in config.py).
+    Outputs: x_m, z_m - numpy arrays in metres, from the lip to the wall
+             (see trace_cornucopia).
+    """
+    source_height_m = config.CORNUCOPIA_DESIGN_HEIGHT_CM * config.CM_TO_M
+    start_distance_m = config.CORNUCOPIA_CROWD_START_DISTANCE_CM * config.CM_TO_M
+    start_drop_m = config.CORNUCOPIA_CROWD_START_DROP_CM * config.CM_TO_M
+
+    # The source stands start_distance in front of the lip, and the lip is
+    # CORNUCOPIA_LIP_DISTANCE_CM from the wall.
+    source_distance_m = config.CORNUCOPIA_LIP_DISTANCE_CM * config.CM_TO_M + start_distance_m
+    return trace_cornucopia(source_height_m, source_distance_m, start_distance_m, start_drop_m)

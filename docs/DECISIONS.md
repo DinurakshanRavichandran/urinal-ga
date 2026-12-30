@@ -477,3 +477,33 @@ file says *why* each choice was made.
   (62.0%) to **34 (22.7%)**. A real peak-flow and outlet-size distribution is
   **to be sourced**; how much the narrowing changes the GA's answer is **to
   be tested** with the sensitivity case.
+
+## D24. The surrogate is a random forest, one per score
+
+- **Chosen:** a random forest (scikit-learn `RandomForestRegressor`, 300
+  trees, seed 0) predicts each score (`splash_fraction`, `miss_fraction`)
+  from the 7 genes. One forest per score. Judged by 5-fold cross-validation:
+  R² and mean absolute error per score, and a plot of predicted against true.
+- **Alternatives:**
+  - a Gaussian process (kriging): gives an uncertainty too, but needs the
+    genes scaled and slows down as rows grow (2000 rows is fine, but tuning
+    its kernel is fiddly);
+  - a small neural network: needs scaling, tuning and more data;
+  - linear or polynomial regression: simple, but cannot follow sharp changes
+    (a stream just caught or just missed);
+  - one forest predicting both scores at once: possible in scikit-learn, but
+    two separate forests are easier to explain and check.
+- **Reason:** a random forest works well on small tables of numbers, needs
+  no scaling of the genes (mm next to fractions is fine), has few settings,
+  and trains in seconds. It is a standard first choice to compare others
+  against.
+- **Library:** scikit-learn is added to `requirements.txt` for this (your
+  decision); the rest of the project still uses only numpy, matplotlib,
+  pandas and scipy.
+- **Settings:** 300 trees is a starting size, and 5 folds a common choice;
+  both are **to be checked** on the full dataset (e.g. R² against the number
+  of trees and of rows).
+- **Evidence:** `tests/test_surrogate.py` (a known rule is learned with
+  R² above 0.95). How well it predicts the real scores is **to be tested**
+  once the full 2000-design dataset exists; the first numbers, on the rows
+  saved so far, are in the guide (Step 4a).

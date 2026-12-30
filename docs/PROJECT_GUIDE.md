@@ -836,6 +836,29 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   slowest new jet: 0.7 L/min = 1.167e-5 m³/s through 5 mm (area 1.963e-5 m²)
   gives 0.59 m/s, against 0.17 m/s before.
 
+### Step 4a: The surrogate code, a random forest (2026-12-30)
+
+- **What we did:**
+  - `src/surrogate.py`: reads `outputs/dataset.csv`, cross-validates a
+    random forest for each score (5 folds), trains the final forests, and
+    plots predicted against true.
+  - `run_step4.py`: runs the cross-validation on the rows saved so far and
+    prints R² and the mean absolute error for each score, next to the error
+    of always guessing the average.
+  - `tests/test_surrogate.py`: 5 checks on made-up data with a known answer.
+  - Settings in `config.py` (`SURROGATE_*`); scikit-learn in
+    `requirements.txt`.
+- **Why:** the GA will need thousands of scores; the simulator takes about
+  8 s per design, a forest a fraction of a millisecond. A random forest suits
+  a small table of numbers and needs no scaling (D24).
+- **Output:** the code was tried while the 50-design check of Step 3r was
+  still going, on its first 25 rows. The numbers mean little with so few rows (each forest trains
+  on 20 designs): splash R² 0.27, mean absolute error 0.088 (guessing the
+  average: 0.125); miss R² −0.18, error 0.023 (guessing: 0.028). To be
+  **retrained on the full 2000 rows**.
+- **Uncertain:** whether 2000 rows are enough, and whether 300 trees is
+  right, is to be checked on the full dataset.
+
 ---
 
 ## 3. File guide
@@ -855,19 +878,21 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | `src/sampling.py`, the tests; later `ga.py` |
 | `src/sampling.py` | Latin hypercube sampling of designs, keeping only valid ones. | `make_dataset.py`, `check_crowd_size.py`, the tests |
 | `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
-| `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
+| `src/surrogate.py` | The ML surrogate: a random forest per score, predicting `splash_fraction` and `miss_fraction` from the 7 genes; cross-validation and a predicted-against-true plot. | `run_step4.py`, the tests; later `ga.py` |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
 | `tests/test_step2.py` | 12 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, the crowd ranges lie inside their sources, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
 | `tests/test_aiming.py` | 8 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, the hybrid, one angle for all slices. | you, before trusting results |
+| `tests/test_surrogate.py` | 5 checks of the surrogate on made-up data with a known answer, so they do not need the dataset. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
 | `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
+| `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
-| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
+| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, and scikit-learn (for the surrogate only). | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |
@@ -1449,6 +1474,63 @@ It reuses `warn_about_placeholders()` and `splash_free_for_display()` from
   `outputs/step2_scores.png` (one panel per design, sharing the angle axis).
 - **Why:** the same crowd for both designs makes the comparison fair.
 
+### `src/surrogate.py`
+
+#### `load_dataset(path)`
+- **Does:** reads the dataset file; skips a row with missing values (a row
+  `make_dataset.py` is still writing).
+- **Inputs:** `path`. **Outputs:** `genes` (one row per design, 7 columns, in
+  `GENE_NAMES` order) and `scores` (score name → one value per design).
+- **Check:** `test_load_dataset_skips_unfinished_row`: a file with one full
+  row and one short row gives 1 design.
+
+#### `make_forest(seed)`
+- **Does:** an untrained random forest with `SURROGATE_NUMBER_OF_TREES` trees.
+- **Inputs:** `seed`. **Output:** the forest.
+
+#### `cross_validate_score(genes, values, number_of_folds, seed)`
+- **Does:** splits the designs into `number_of_folds` groups (shuffled with
+  `seed`). For each group: trains a forest on the others, predicts this
+  group, and works out R² and the mean absolute error.
+- **Inputs:** genes, one score's values, folds, seed. **Output:** R² per
+  fold, error per fold, and each design's prediction by a forest that did
+  not see it.
+- **Check:** `test_forest_learns_a_simple_rule`: a score equal to the first
+  gene scaled to 0..1 gives R² above 0.95. By hand: R² = 1 − (sum of squared
+  errors) / (sum of squared differences from the mean); guessing the mean
+  everywhere gives 0.
+
+#### `train_surrogate(genes, scores, seed)` and `predict_scores(forests, genes)`
+- **Does:** trains one forest per score on all rows; predicts both scores for
+  new designs (for the GA, later).
+- **Check:** `test_trained_surrogate_predicts_both_scores`.
+
+#### `plot_predicted_vs_true(scores, predicted, path)`
+- **Does:** one panel per score: each design's cross-validated prediction
+  against its true score, with the diagonal "perfect prediction" line.
+- **Check:** look at the plot: points close to the line are good
+  predictions.
+
+### `run_step4.py`
+
+#### `main()`
+- **Does:** loads the saved rows, cross-validates each score, prints the mean
+  R² (and its spread over the folds) and the mean absolute error next to the
+  error of always guessing the average, and saves the plot. Stops with a
+  message if there are fewer than 10 rows.
+- **Check:** the mean absolute error should be well below "guessing the
+  average"; if not, the forest has learned nothing yet.
+
+### `tests/test_surrogate.py`
+
+| Test | Input | Expected |
+|---|---|---|
+| `test_forest_learns_a_simple_rule` | 200 made-up designs; score = first gene scaled to 0..1 | R² above 0.95, error below 0.05 |
+| `test_every_design_gets_one_unseen_prediction` | the same | 5 R² values, 200 predictions, all above 0 |
+| `test_same_seed_gives_same_predictions` | cross-validate twice, seed 0 | identical predictions |
+| `test_trained_surrogate_predicts_both_scores` | train on both scores, predict 10 designs | 10 predictions each, within 0.05 |
+| `test_load_dataset_skips_unfinished_row` | a file with 1 full and 1 short row | 1 design read |
+
 ### `tests/test_simulator.py`
 
 Each test is a plain function using `assert`. Running the file calls each one
@@ -1634,6 +1716,9 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `AIM_OUT_OF_REACH_DEG` = 45 | the angle used when the target is out of reach | physics: the longest throw on level ground (not exactly the longest towards a lower target) |
 | `AIM_SEARCH_STEP_DEG` = 1 | gap between angles tried | numerical: small next to the 5 degree aim error |
 | `AIM_SEARCH_TIME_STEP_S` = 0.005 | time step of the aim search's streams only | numerical: 10 times faster; a straight piece stays within 0.03 mm of the curve; checked by a test |
+| `SURROGATE_SCORE_NAMES` | the two scores the surrogate predicts | our choice: one random forest each (D24) |
+| `SURROGATE_NUMBER_OF_TREES` = 300 | trees per random forest | numerical: a starting size, to be checked on the full dataset |
+| `SURROGATE_FOLDS` = 5, `SURROGATE_SEED` = 0 | cross-validation folds, and the seed of the split and forests | numerical: a common choice; any fixed seed works |
 
 ### Values NOT sourced yet (TODO placeholders)
 
@@ -1711,7 +1796,7 @@ The Step 2 tests run the same way:
 python -m tests.test_step2
 ```
 
-**Correct output:** eleven `PASS` lines, then `11 of 11 tests passed` (about 5 seconds).
+**Correct output:** twelve `PASS` lines, then `12 of 12 tests passed` (about 5 seconds).
 
 The Step 3 tests:
 
@@ -1728,8 +1813,16 @@ python -m tests.test_aiming
 ```
 
 **Correct output:** eight `PASS` lines (the formula test also prints
-`150 users: 93 out of reach, 21 blocked before the target, 36 clear`), then
+`150 users: 34 out of reach, 28 blocked before the target, 88 clear`), then
 `8 of 8 tests passed`.
+
+The Step 4 tests (a few seconds):
+
+```
+python -m tests.test_surrogate
+```
+
+**Correct output:** five `PASS` lines, then `5 of 5 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 7 minutes, including about 1 minute to make the designs):
@@ -1748,9 +1841,19 @@ Check the aiming formula against the search (a few seconds):
 python check_aiming.py
 ```
 
-**Correct output:** 150 users: 93 out of reach, 0 blocked, 57 clear; landing
-gate 36 of 57 (63.2%) within 2 cm, `FAIL: fewer than 95% land on the target`;
-agreement with the search 34 of 57 (59.6%).
+**Correct output:** 150 users: 34 out of reach (22.7%), 0 blocked, 116
+clear; 2 angles clipped; free flight 0.98 mm; for information, 88 of 116
+land within 2 cm and 88 of 116 agree with the search. No PASS or FAIL line.
+
+Cross-validate the surrogate on the rows saved so far (it can run while
+`make_dataset.py` is still going; about 10 s):
+
+```
+python run_step4.py
+```
+
+**Correct output:** the number of rows, then for each score its R² and mean
+absolute error; it saves `outputs/step4_predicted_vs_true.png`.
 
 Check the crowd size (about 13 minutes):
 

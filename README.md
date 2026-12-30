@@ -74,6 +74,12 @@ python check_crowd_size.py
 python check_aiming.py
 ```
 
+Cross-validate the surrogate on the dataset rows saved so far:
+
+```
+python run_step4.py
+```
+
 Run all commands from the project folder (the folder this README is in).
 
 ## Folder guide
@@ -93,16 +99,18 @@ Run all commands from the project folder (the folder this README is in).
 | `src/aiming.py` | How crowd users aim their peak flow at the middle of the urinal |
 | `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
 | `src/ga.py` | Placeholder for the genetic algorithm |
-| `src/surrogate.py` | Placeholder for the ML surrogate |
+| `src/surrogate.py` | The ML surrogate: a random forest per score, predicting `splash_fraction` and `miss_fraction` from the genes |
 | `tests/test_simulator.py` | Simple checks of the simulator |
 | `tests/test_step2.py` | Checks of the crowd and the scores |
 | `run_step1.py` | Runs the paper's 3 heights x 3 flow rates on the bowl and the Cornucopia, for each outlet diameter |
 | `run_step2.py` | Scores the bowl and the Cornucopia on the crowd and plots their impact angles |
 | `tests/test_step3.py` | Checks of the chromosome, constraints and sampling |
 | `tests/test_aiming.py` | Checks of the aiming |
+| `tests/test_surrogate.py` | Checks of the surrogate on made-up data |
+| `run_step4.py` | Cross-validates the surrogate on the saved dataset rows and plots predicted against true |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
-| `check_aiming.py` | Checks the aiming formula against the angle search on 150 users |
+| `check_aiming.py` | Checks the aiming formula on 150 users and counts users out of reach |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
 | `docs/OVERNIGHT_REPORT.md` | Overnight checks before the full dataset run, and why it did not start |

@@ -330,6 +330,22 @@ CROWD_CHECK_DESIGNS = 20
 CROWD_CHECK_SEED = 7
 
 # ---------------------------------------------------------------------------
+# ML surrogate (Step 4, src/surrogate.py and run_step4.py)
+# ---------------------------------------------------------------------------
+
+# The scores the surrogate learns to predict, one random forest each.
+SURROGATE_SCORE_NAMES = ["splash_fraction", "miss_fraction"]
+
+# Trees in each random forest. [NUMERICAL] a starting size: more trees give a
+# smoother average but take longer; to be checked once the full dataset exists.
+SURROGATE_NUMBER_OF_TREES = 300
+
+# Cross-validation: number of folds, and the seed for the split and forests.
+# [NUMERICAL] 5 folds is a common choice: each forest trains on 80% of rows.
+SURROGATE_FOLDS = 5
+SURROGATE_SEED = 0
+
+# ---------------------------------------------------------------------------
 # Cornucopia profile (second baseline, from the paper)
 # ---------------------------------------------------------------------------
 # The paper's Cornucopia wall meets every stream parabola z = k*r^2 at the

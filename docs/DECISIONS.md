@@ -690,3 +690,16 @@ file says *why* each choice was made.
   paper's curve, 9 of 10 beat the bowl on both scores and 2 the Cornucopia,
   against 9 and 3 for the GA designs; 3 GA designs are beaten on both
   scores by a random design.
+
+## D32. Pin the package versions in requirements.txt
+
+- **Chosen:** exact versions (`==`): numpy 2.4.6, matplotlib 3.11.2,
+  pandas 3.1.2, scipy 1.17.1, scikit-learn 1.9.1, pymoo 0.6.2.1,
+  numpy-stl 4.1.4, with Python 3.11.8 stated in the README.
+- **Reason:** a marker installing later should get the versions the tests
+  passed on; unpinned, pip pulls the newest (for example a new pandas
+  major version) and results or the code could change.
+- **Alternatives:** no pins (the earlier choice); lower bounds only (`>=`),
+  which still allow untested versions.
+- **Evidence (2026-12-31):** a clean install of the final zip in a fresh
+  venv got these versions and passed all 70 tests.

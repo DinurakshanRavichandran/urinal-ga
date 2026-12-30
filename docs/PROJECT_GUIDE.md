@@ -1168,6 +1168,19 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   The dataset, surrogate, GA designs and figures are still from the
   placeholder curve until Stage B.
 
+### Final submission zip: pinned versions and splash curve note (2026-12-31)
+
+- **What we did:** pinned the exact package versions in `requirements.txt`
+  (numpy 2.4.6, matplotlib 3.11.2, pandas 3.1.2, scipy 1.17.1, scikit-learn
+  1.9.1, pymoo 0.6.2.1, numpy-stl 4.1.4) and added a README section saying
+  which splash curve each output uses; no code changed.
+- **Why:** these are the versions a clean install pulled when all 70 tests
+  passed (Python 3.11.8); unpinned, a later install could get different
+  versions (D32). Most outputs still use the placeholder curve, and a
+  reader needs to know which numbers are final.
+- **Check:** rebuilt `submission/urinal-ga-final.zip` from HEAD, installed
+  it into a fresh venv and ran all tests and a small GA design 2 score.
+
 ---
 
 ## 3. File guide
@@ -1215,7 +1228,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `make_final_figures.py` | Draws the final figures: GA designs and baselines with streams (`outputs/final_profiles.png`) and GA convergence (`outputs/ga_convergence.png`). | you, for the report |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
-| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only), pymoo (for the GA only) and numpy-stl (for the STL files only). | `pip install -r requirements.txt` |
+| `requirements.txt` | The packages needed, pinned to the versions tested with Python 3.11.8 (D32): numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only), pymoo (for the GA only) and numpy-stl (for the STL files only). | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |

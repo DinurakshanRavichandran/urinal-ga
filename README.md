@@ -37,7 +37,8 @@ The plan:
 
 Run every command from the project folder (the folder this README is in).
 
-**1. Install** (Python 3.11 was used):
+**1. Install** (tested with Python 3.11.8; `requirements.txt` pins the
+package versions that passed the clean-install test):
 
 ```
 python -m venv venv
@@ -83,6 +84,15 @@ dataset (2000 rows). The two figure scripts need `outputs/step5_verified.csv`
 from `run_step5.py`, and so does `make_3d_models.py`. The submission zip already holds `outputs/dataset.csv`
 and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
 15-minute Step 5 run can be skipped before making the figures.
+
+## Which splash curve each output uses
+
+- `outputs/stageA_rescore.csv` and `outputs/splash_curve_check.png`: the
+  paper's Fig. 2 curve. These are the final results.
+- `outputs/dataset.csv`, the scores in `outputs/step5_verified.csv`, and the
+  other figures that show scores: the preliminary (placeholder) curve used
+  during the search (see `docs/DECISIONS.md` D6 and D30). The final scores of
+  those designs are in `outputs/stageA_rescore.csv`.
 
 ## Folder guide
 

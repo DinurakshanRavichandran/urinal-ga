@@ -474,7 +474,9 @@ file says *why* each choice was made.
   `SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM` in `config.py` (not used by any
   script yet).
 - **Evidence:** `check_aiming.py`, 150 users: out of reach fell from 93
-  (62.0%) to **34 (22.7%)**. A real peak-flow and outlet-size distribution is
+  (62.0%) to **34 (22.7%)**. First 50 designs: `miss_fraction` 0.377 to
+  0.585 (was 0.587 to 0.727), `splash_fraction` 0.060 to 0.516, 7.9 s per
+  design. A real peak-flow and outlet-size distribution is
   **to be sourced**; how much the narrowing changes the GA's answer is **to
   be tested** with the sensitivity case.
 

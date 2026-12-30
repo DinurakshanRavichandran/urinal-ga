@@ -832,6 +832,15 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   (22.7%)**, 0 blocked, 116 clear; 2 clipped to −60 degrees; free flight
   0.98 mm; 88 of 116 land within 2 cm of the target; 88 of 116 agree with the
   search.
+- **First 50 designs again** (`python make_dataset.py 50`, after deleting
+  `outputs/dataset.csv`): `splash_fraction` 0.060 to 0.516 (mean 0.271);
+  `miss_fraction` 0.377 to 0.585 (mean 0.433, sd 0.040); miss against lip
+  height, correlation 0.509; **7.9 s per design** (median 7.0 s, 3.4 to
+  28.9 s). Faster streams reach the urinal more often, so far less is missed
+  (before: 0.587 to 0.727). The baselines were not scored again.
+- **Full run started:** out of reach is below 30% and all 49 tests pass, so
+  `outputs/dataset.csv` was deleted and `python make_dataset.py` started for
+  all 2000 designs (about 4.4 hours at 7.9 s per design).
 - **Uncertain:** both ranges are still placeholders. Hand check of the
   slowest new jet: 0.7 L/min = 1.167e-5 m³/s through 5 mm (area 1.963e-5 m²)
   gives 0.59 m/s, against 0.17 m/s before.

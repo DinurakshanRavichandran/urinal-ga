@@ -933,6 +933,78 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** whether 200 generations are enough; whether the front holds
   up on new users.
 
+### Step 3s: The full dataset (2026-12-30)
+
+- **What we did:** `python make_dataset.py` scored all 2000 designs on the
+  300-user crowd, with the Step 3r ranges.
+- **Output:** 2000 rows, no missing values. `splash_fraction` 0.013 to 0.544
+  (mean 0.264); `miss_fraction` 0.369 to 0.651 (mean 0.437). 5.1 s per
+  design on average (2.5 to 42 s), 2.8 hours in all. 1307 of 2000 beat the
+  bowl (0.4737, 0.4460) on both scores.
+
+### Step 4b: The surrogate retrained on all 2000 designs (2026-12-30)
+
+- **What we did:** `python run_step4.py` on the full dataset.
+- **Output:**
+
+  | Score | R² (sd over 5 folds) | mean absolute error | guessing the average |
+  |---|---|---|---|
+  | `splash_fraction` | **0.862** (0.012) | 0.0395 | 0.1144 |
+  | `miss_fraction` | **0.893** (0.016) | 0.0086 | 0.0304 |
+
+  Both pass the 0.7 gate. The error is about a third of guessing the
+  average for both scores. Took 30 s.
+- **Uncertain:** the plot shows the forest pulls extreme values towards the
+  middle: it predicts too much splash for the lowest-splash designs, and too
+  little miss for the highest-miss ones. Random forests do this because
+  they average training rows. It matters because the GA searches exactly
+  those corners (see Step 5d).
+
+### Step 5d: NSGA-II on the real surrogate, checked on 1000 new users (2026-12-30)
+
+- **What we did:** `python run_step5.py`: the gate passed; 5 NSGA-II runs
+  (100 designs × 200 generations); the fronts joined; 10 designs picked
+  along the joined front and scored with the real simulator on 1000 new
+  users (seed 2027), with both baselines on the same users.
+- **Output:**
+  - Each seed's front had 100 designs (the whole population); the joined
+    front 194. GA time 67 to 106 s per seed; 925 s in all.
+  - Baselines on the new crowd: bowl splash 0.4736, miss 0.4466; Cornucopia
+    0.0170, 0.6334 (on the 300-user crowd: 0.4737, 0.4460 and 0.0163,
+    0.6513).
+
+  | # | predicted splash | real splash | predicted miss | real miss | beats bowl on both | beats Cornucopia on both |
+  |---|---|---|---|---|---|---|
+  | 0 | 0.0193 | 0.0097 | 0.4455 | 0.4636 | no | yes |
+  | 1 | 0.0217 | 0.0104 | 0.4300 | 0.4318 | yes | yes |
+  | 2 | 0.0233 | 0.0123 | 0.4181 | 0.4212 | yes | yes |
+  | 3 | 0.0301 | 0.0201 | 0.4015 | 0.4092 | yes | no |
+  | 4 | 0.0437 | 0.0327 | 0.3889 | 0.3858 | yes | no |
+  | 5 | 0.0675 | 0.0470 | 0.3785 | 0.3690 | yes | no |
+  | 6 | 0.1056 | 0.0829 | 0.3741 | 0.3634 | yes | no |
+  | 7 | 0.1476 | 0.1172 | 0.3716 | 0.3676 | yes | no |
+  | 8 | 0.1887 | 0.1757 | 0.3713 | 0.3658 | yes | no |
+  | 9 | 0.2323 | 0.2246 | 0.3712 | 0.3666 | yes | no |
+
+  - Mean |predicted − real|: splash 0.0147, miss 0.0068, smaller than the
+    cross-validated errors (0.0395, 0.0086). So the front holds up on new
+    users.
+  - **9 of 10 beat the bowl on both scores; 3 of 10 beat the Cornucopia on
+    both** (designs 1 and 2 splash less than it and miss far less; design 0
+    misses more than the bowl).
+  - Real splash is lower than predicted for all 10, as Step 4b expected:
+    the surrogate is cautious in the low-splash corner.
+  - All 10 break no rules. Their genes: lip height 141 to 163 mm (near the
+    lowest allowed, 140 mm); top height 970 to 1297 mm (mostly near the
+    highest, 1300 mm). The low-splash end has a short lip projection (109 to
+    128 mm); the low-miss end a longer one (187 to 233 mm).
+- **Uncertain:**
+  - Several genes sit at their bounds, so the bounds (placeholders, apart
+    from the paper's lip height range) shape the answer.
+  - Each run's front filled the whole population, so a larger population
+    would show the front in more detail.
+  - All results rest on the placeholder splash curve and crowd ranges.
+
 ---
 
 ## 3. File guide

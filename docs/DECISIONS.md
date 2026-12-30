@@ -527,9 +527,9 @@ file says *why* each choice was made.
   both are **to be checked** on the full dataset (e.g. R² against the number
   of trees and of rows).
 - **Evidence:** `tests/test_surrogate.py` (a known rule is learned with
-  R² above 0.95). How well it predicts the real scores is **to be tested**
-  once the full 2000-design dataset exists; the first numbers, on the rows
-  saved so far, are in the guide (Step 4a).
+  R² above 0.95). On the full 2000 designs, 5-fold cross-validation: R²
+  0.862 for splash (mean absolute error 0.0395, against 0.1144 for
+  guessing the average) and 0.893 for miss (0.0086 against 0.0304).
 
 ## D25. The GA uses the pymoo library
 
@@ -570,10 +570,12 @@ file says *why* each choice was made.
 - **Tournament:** pymoo's default compares two valid designs by domination;
   it is set to rank then crowding distance, the textbook version you asked
   for.
-- **Evidence:** on the surrogate one run takes about 2 minutes (126 s,
-  measured with a made-up surrogate; most of it is the constraint check).
-  Whether 200 generations are enough (the front stops moving) is **to be
-  tested** on the real surrogate.
+- **Evidence:** on the real surrogate one run takes 67 to 106 s. Every
+  seed's final front filled the whole population (100 designs), and the 5
+  fronts lie almost on top of each other (`outputs/step5_pareto.png`), so
+  the answer does not depend on the seed. Whether 200 generations are
+  enough (the front stops moving), and whether a larger population helps,
+  is **to be tested**.
 
 ## D27. A surrogate gate: R² at least 0.7 for both scores
 
@@ -584,8 +586,8 @@ file says *why* each choice was made.
   differences between designs. 0.7 is our choice, not a sourced value.
 - **Alternatives:** no gate (check only at the end); a gate on mean
   absolute error compared to the spread of the scores.
-- **Evidence:** `test_surrogate_gate`. Whether the real surrogate passes is
-  **to be tested** after the full dataset.
+- **Evidence:** `test_surrogate_gate`. On the full 2000 designs the gate
+  passed: R² 0.862 (splash) and 0.893 (miss).
 
 ## D28. Check the GA's designs on a new crowd of 1000 users
 
@@ -604,6 +606,9 @@ file says *why* each choice was made.
   users rank designs alike, rank correlation above 0.99).
 - **Alternatives:** check on the same 300 users (tests only the surrogate,
   not new users); check the whole front (slow: about 26 s per design).
-- **Evidence:** `run_step5.py` prints predicted against real scores and how
-  many designs beat each baseline on both scores; **to be run** after the
-  full dataset and the Step 4 retrain.
+- **Evidence (2026-12-30):** 10 designs on 1000 new users: mean
+  |predicted − real| 0.0147 (splash) and 0.0068 (miss), smaller than the
+  cross-validated errors, so the results hold for new users. 9 of 10 beat
+  the bowl on both scores, 3 of 10 the Cornucopia. Baselines moved by at
+  most 0.018 between the two crowds. Real splash was below predicted for
+  all 10 (the forest is cautious at the extremes).

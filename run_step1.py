@@ -48,7 +48,11 @@ def warn_about_placeholders():
     for name in config.TODO_VALUES:
         value = getattr(config, name)
         print("    " + name + " = " + str(value))
-    print("    src/splash_model.py relative_splash() is a PLACEHOLDER curve (replace with paper Eq. 7)")
+    if config.SPLASH_CURVE == "placeholder":
+        print("    splash curve: PLACEHOLDER sin(angle)^4.32 (config.SPLASH_CURVE = \"placeholder\")")
+    else:
+        print("    splash curve: " + config.SPLASH_CURVE + " of the hand-digitised Fig. 2 band "
+              + "(docs/fig2_digitised.csv) - sourced, but read off a figure by hand")
     print("Results below depend on them and are NOT final.")
     print()
 

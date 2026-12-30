@@ -78,6 +78,8 @@ file says *why* each choice was made.
   and is smooth, so small shape changes give small score changes.
 - **Evidence:** none for its shape between those points. **To be replaced** by
   the paper's Eq. 7.
+- **Superseded (2026-12-30):** by D30. The curve is kept as
+  `"placeholder"` for old results.
 
 ## D7. Box test before the exact crossing test
 
@@ -636,3 +638,55 @@ file says *why* each choice was made.
   plate). All three STL files are watertight once coincident points are
   merged. The width, radius and plate thickness are display choices and
   enter no score.
+
+## D30. The splash curve comes from Fig. 2 of the paper, not Eq. 7
+
+- **Chosen:** relative splash Q*/Q*90 is read off the centre of the
+  "Theoretical - Medium Height Medium Flow" band of Fig. 2 of Thurairajah et
+  al. 2025 (`config.SPLASH_CURVE = "paper_centre"`). The band was digitised
+  by hand by the project owner into `docs/fig2_digitised.csv`: the two dashed
+  edges were traced from the PDF image, the centre is their midpoint, and it
+  was checked against an overlay of the figure. Angles near the paper's data
+  markers were skipped. Between digitised angles the curve is a straight
+  line; below the smallest angle (13 degrees) it is 0; at 90 degrees it is
+  1 (Q*/Q*90 = 1 by definition). From 13 to 27 degrees the band is too
+  narrow to separate its edges, so one value is used for all three columns.
+  The band's edges are kept as `"paper_lower"` and `"paper_upper"` for the
+  sensitivity analysis, and the old curve as `"placeholder"`.
+- **Why not Eq. 7:** the project owner reports that Eq. 7, coded as printed,
+  gives negative values and 1/pi at 90 degrees, so it cannot be used as it
+  stands. (This repository has no code for Eq. 7; the check was done
+  outside it.)
+- **Alternatives:** keep the placeholder sin(angle)^4.32 (D6; only two
+  points sourced); fit a smooth curve through the digitised points (adds a
+  shape we have not read off the figure); use the band's lower or upper
+  edge (kept for the sensitivity analysis).
+- **Evidence (2026-12-30):** `outputs/splash_curve_check.png`. The paper
+  curve lies above the placeholder from about 30 to 75 degrees (up to about
+  0.1 higher near 50 degrees) and close to it below 27 degrees and above 80
+  degrees. **Differences to note:** at 30 degrees the interpolated centre is
+  0.081 (27 degrees: 0.0398, 31 degrees: 0.0945), a 92% fall from head-on,
+  while `config.py` quotes the paper's text as "about 95%" (0.05). The upper
+  edge goes above 1 from 77 to 85 degrees (up to 1.11). There is no
+  digitised point between 27 and 31 degrees or between 35 and 41 degrees
+  (skipped near the data markers), so the curve is a straight line there.
+- **Effect on results:** see Stage A in `docs/CREDIBILITY_PLAN.md`. All
+  results before tag `v1-placeholder-splash` used the placeholder.
+
+## D31. "Best 10 random designs" for the Stage A rescore
+
+- **Chosen:** the Pareto front of the 2000 random designs in
+  `outputs/dataset.csv` (their stored scores: placeholder curve, 300 users),
+  with 10 designs picked spread evenly along it by
+  `ga.pick_spread_designs()`, the same way the 10 GA designs were picked.
+- **Reason:** with two scores there is no single "best"; the front holds
+  every random design that no other beats, and spreading the picks covers
+  both ends (lowest splash, lowest miss), like the GA designs they are
+  compared with.
+- **Alternatives:** the 10 lowest splash scores (all at one end of the
+  front); the 10 lowest sums of the two scores (mixes two different scales).
+- **Evidence (2026-12-30):** the dataset's front holds only 11 designs; the
+  10 picked are in `docs/CREDIBILITY_PLAN.md`. On 1000 new users with the
+  paper's curve, 9 of 10 beat the bowl on both scores and 2 the Cornucopia,
+  against 9 and 3 for the GA designs; 3 GA designs are beaten on both
+  scores by a random design.

@@ -136,8 +136,8 @@ def test_stream_stops_just_below_the_floor():
 
 def test_placeholder_splash_model_anchor_points():
     """The placeholder splash curve gives 1 head-on and about 0.05 at the critical angle."""
-    assert abs(splash_model.relative_splash(90.0) - 1.0) < 1e-9
-    assert abs(splash_model.relative_splash(config.CRITICAL_ANGLE_DEG) - 0.05) < 1e-9
+    assert abs(splash_model.placeholder_splash(90.0) - 1.0) < 1e-9
+    assert abs(splash_model.placeholder_splash(config.CRITICAL_ANGLE_DEG) - 0.05) < 1e-9
 
 
 def first_crossing_brute_force(stream_x_m, stream_z_m, surfaces):

@@ -49,6 +49,16 @@ SPLASH_FREE_TOLERANCE_DEG = 0.1
 # Used only by the PLACEHOLDER curve in src/splash_model.py.
 SPLASH_RELATIVE_AT_CRITICAL = 0.05
 
+# Which splash curve the scores use (src/splash_model.py, D30).
+# [PAPER] "paper_centre": the centre of the "Theoretical - Medium Height
+# Medium Flow" band of Fig. 2 (Thurairajah et al. 2025), digitised by hand
+# into docs/fig2_digitised.csv. Not Eq. 7: coded as printed it gives
+# negative values and 1/pi at 90 degrees.
+# Other choices: "paper_lower", "paper_upper" (the band's edges, for the
+# sensitivity analysis) and "placeholder" (the old PLACEHOLDER curve, D6,
+# used for every result before tag v1-placeholder-splash).
+SPLASH_CURVE = "paper_centre"
+
 # ---------------------------------------------------------------------------
 # Users
 # ---------------------------------------------------------------------------

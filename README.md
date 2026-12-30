@@ -56,6 +56,7 @@ python -m tests.test_aiming
 python -m tests.test_surrogate
 python -m tests.test_ga
 python -m tests.test_mesh
+python -m tests.test_splash_model
 ```
 
 **3. Run each step**, in order. Everything a script makes goes in
@@ -73,6 +74,7 @@ python -m tests.test_mesh
 | `python run_step5.py` | Step 5: surrogate gate, NSGA-II for 5 seeds, check of 10 designs on 1000 new users; `outputs/step5_pareto.png`, `outputs/step5_verified.csv` | about 15 min |
 | `python make_final_figures.py` | `outputs/final_profiles.png` (designs with streams), `outputs/ga_convergence.png` | about 2 min |
 | `python make_paper_figures.py` | `outputs/fig_3d_renders.png`, `outputs/fig_angle_maps.png`, `outputs/fig_angle_histograms.png` | about 3 min |
+| `python rescore_paper_splash.py` | Stage A: `outputs/splash_curve_check.png` (paper splash curve against the placeholder) and `outputs/stageA_rescore.csv` (old against new scores on 1000 users) | about 8 min |
 | `python make_3d_models.py` | `outputs/fig_3d_realistic.png` (realistic render), STL models and profile CSVs in `outputs/models/` | seconds |
 | `python make_diagrams.py` | `outputs/diagram_holistic.png`, `outputs/diagram_modular.png` | seconds |
 
@@ -97,7 +99,7 @@ and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
 | `src/constraints.py` | Lists the rules a design breaks (bounds, protrusion, self-crossing, drainage) |
 | `src/sampling.py` | Latin hypercube sampling of valid designs |
 | `src/aiming.py` | How crowd users aim their peak flow at the middle of the urinal |
-| `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle (PLACEHOLDER curve, to be replaced by the paper's Eq. 7) |
+| `src/splash_model.py` | Relative splash Q*/Q*90 from the impact angle: Fig. 2 of the paper, digitised (`docs/fig2_digitised.csv`); the old placeholder kept |
 | `src/ga.py` | The genetic algorithm: NSGA-II (pymoo) on the surrogate |
 | `src/surrogate.py` | The ML surrogate: a random forest per score, predicting `splash_fraction` and `miss_fraction` from the genes |
 | `tests/test_simulator.py` | Simple checks of the simulator |
@@ -113,6 +115,9 @@ and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `make_paper_figures.py` | Draws paper-style figures: 3D extrusions, angle maps and angle histograms |
 | `src/mesh.py` | Turns a 2D profile into a closed 3D solid with rounded edges; saves STL and profile CSV |
+| `rescore_paper_splash.py` | Stage A: plots the paper's splash curve and rescores designs with old and new curves |
+| `tests/test_splash_model.py` | Checks of the splash curves |
+| `docs/CREDIBILITY_PLAN.md` | Credibility plan, assumptions table, Stage A results |
 | `make_3d_models.py` | Realistic 3D render, STL models and profile CSVs of the Cornucopia and GA designs 1 and 2 |
 | `tests/test_mesh.py` | Checks of the 3D solid and the STL and CSV files |
 | `make_diagrams.py` | Draws the holistic and modular overview diagrams for the report |

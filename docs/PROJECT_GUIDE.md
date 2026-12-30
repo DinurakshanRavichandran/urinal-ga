@@ -1134,6 +1134,42 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 
 ---
 
+### Stage A: The paper's splash curve, and a rescore (2026-12-30)
+
+- **What we did:**
+  - Backed up the placeholder version first: tag `v1-placeholder-splash`,
+    branch `backup/placeholder-splash`, and zips and outputs outside the
+    repository.
+  - Added `CLAUDE.md` (working rules) and `docs/fig2_digitised.csv` (the
+    Fig. 2 band, digitised by hand by the project owner).
+  - `src/splash_model.py`: the paper's curve from Fig. 2 (centre and both
+    band edges, straight lines between digitised points, 0 below 13
+    degrees, 1 at 90 degrees); the old curve kept as
+    `placeholder_splash()`. `config.SPLASH_CURVE = "paper_centre"` makes
+    the scores use the paper's centre.
+  - New script `rescore_paper_splash.py`: draws
+    `outputs/splash_curve_check.png` and rescores both baselines, the 10
+    verified GA designs and 10 random designs on the 1000-user crowd (seed
+    2027); saves `outputs/stageA_rescore.csv`.
+  - New tests `tests/test_splash_model.py` (6 checks); the placeholder test
+    in `tests/test_simulator.py` now calls `placeholder_splash()`.
+  - New `docs/CREDIBILITY_PLAN.md`: the assumptions table and the Stage A
+    results.
+- **Why:** the placeholder curve had only two sourced points (D6). Eq. 7
+  as printed cannot be used (D30), so the curve is read off Fig. 2.
+- **Output:** designs 1 and 2 still beat both baselines on both scores.
+  Splash rises by 1.02 to 1.52 times; miss does not change (the curve does
+  not move the streams); the order of designs hardly changes (rank
+  correlation 0.999). 3 GA designs are beaten on both scores by a random
+  design (`docs/CREDIBILITY_PLAN.md`).
+- **Check:** the old curve gives back the stored Step 5 scores to 1e-15.
+- **Uncertain:** the curve was read off a figure by hand; at 30 degrees it
+  gives 0.081, not the 0.05 that `config.py` quotes from the paper's text.
+  The dataset, surrogate, GA designs and figures are still from the
+  placeholder curve until Stage B.
+
+---
+
 ## 3. File guide
 
 | File | What it contributes | Used by |
@@ -1145,7 +1181,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/population.py` | Draws a random crowd of users from the distributions in `config.py`, with a fixed seed. | `run_step2.py`, the tests |
 | `src/geometry.py` | Builds urinal profiles: a smooth curve through control points, the baseline bowl and the Cornucopia. | `run_step1.py`, the tests; later `ga.py` |
 | `src/simulator.py` | Finds the first surface the stream hits; returns caught or missed, plus the angle. Also finds the urinal's front edge, which users stand in front of. | `run_step1.py`, the tests; later `ga.py` |
-| `src/splash_model.py` | Turns an impact angle into relative splash (placeholder curve). | `run_step1.py`, `src/evaluate.py`, the tests |
+| `src/splash_model.py` | Turns an impact angle into relative splash: the paper's Fig. 2 curve (centre or band edges, digitised) or the old placeholder, chosen by `config.SPLASH_CURVE`. | `run_step1.py`, `src/evaluate.py`, the tests |
 | `src/evaluate.py` | Scores one design on a crowd: splits each void into dribble slices, simulates each, and returns `splash_fraction` and `miss_fraction`. | `run_step2.py`, the tests; later `ga.py` |
 | `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
 | `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | `src/sampling.py`, the tests; later `ga.py` |
@@ -1168,6 +1204,11 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
 | `make_paper_figures.py` | Draws paper-style figures for the bowl, the Cornucopia and GA designs 1 and 2: 3D extrusions, angle maps on the surfaces, and angle histograms. | you, for the report |
 | `src/mesh.py` | Turns a 2D profile into a closed 3D solid with rounded front edges; saves it as STL, and the profile as CSV. Display only. | `make_3d_models.py`, the tests |
+| `rescore_paper_splash.py` | Stage A: draws the paper's splash curve against the placeholder and rescores the baselines, the 10 GA designs and 10 random designs with both curves on 1000 users. | you |
+| `tests/test_splash_model.py` | 6 checks of the paper's splash curve against the digitised file, by hand. | you, before trusting results |
+| `docs/fig2_digitised.csv` | The Fig. 2 band, digitised by hand: angle, lower edge, upper edge, centre. | `src/splash_model.py` |
+| `docs/CREDIBILITY_PLAN.md` | The three-stage credibility plan, the assumptions table and the Stage A results. | you, for the report |
+| `CLAUDE.md` | Working rules for this project. | Claude Code |
 | `make_3d_models.py` | Draws `outputs/fig_3d_realistic.png` and saves the STL models and profile CSVs in `outputs/models/` for the Cornucopia and GA designs 1 and 2. | you, for the report |
 | `tests/test_mesh.py` | 6 checks of the 3D solid: closed and consistently wound, volumes by hand, back on the wall, a slope becomes a plate below it, the front follows the profile, STL and CSV files. | you, before trusting results |
 | `make_diagrams.py` | Draws the holistic and modular overview diagrams (`outputs/diagram_holistic.png`, `outputs/diagram_modular.png`). | you, for the report |
@@ -1462,11 +1503,28 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 
 ### `src/splash_model.py`
 
-#### `relative_splash(angle_deg)`
-- **Does:** gives splash relative to a head-on hit, Q*/Q*90. It is a
-  **PLACEHOLDER** curve, to be replaced by the paper's Eq. 7.
-- **Input:** impact angle (degrees). **Output:** a number from 0 to 1.
+#### `relative_splash(angle_deg)` and `splash_by_curve(angle_deg, curve_name)`
+- **Does:** gives splash relative to a head-on hit, Q*/Q*90, from the curve
+  named in `config.SPLASH_CURVE` (since Stage A: `"paper_centre"`).
+  `splash_by_curve()` does the same for any named curve: `"paper_centre"`,
+  `"paper_lower"`, `"paper_upper"` or `"placeholder"`.
 - **Why:** turns "how steep" into "how much splash", ready for the GA's score.
+
+#### `load_fig2_table(path)`, `fig2_table()`, `interpolate_fig2(angle_deg, column)`
+- **Does:** reads `docs/fig2_digitised.csv` once (empty band edges at 90
+  degrees take the centre value, 1) and interpolates one column in a
+  straight line between digitised angles; 0 below 13 degrees, 1 at 90
+  degrees and above.
+
+#### `paper_splash_centre(angle_deg)`, `paper_splash_lower(angle_deg)`, `paper_splash_upper(angle_deg)`
+- **Does:** the centre and the two edges of the digitised Fig. 2 band (D30).
+- **Check by hand:** at 30 degrees the centre lies 3/4 of the way from 27
+  degrees (0.0398) to 31 degrees (0.0945): 0.0398 + 0.75 × 0.0547 =
+  **0.0808**. At 45 degrees it is the file's value, **0.2892**.
+
+#### `placeholder_splash(angle_deg)`
+- **Does:** the old **PLACEHOLDER** curve (D6), kept so old results can be
+  reproduced.
 - **Maths:** `sin(angle)^p`, with p chosen so the value at 30 degrees is 0.05:
   p = ln 0.05 / ln 0.5 = **4.32**. The value at 90 degrees is always 1.
 - **Check by hand:** at 60 degrees, sin = 0.8660, and 0.8660^4.32 = **0.537**.
@@ -2289,7 +2347,7 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `BASELINE_BOWL_HEIGHT_MM` | 600 | only so the code runs | not sourced yet |
 | `CORNUCOPIA_START_DISTANCE_CM` | 5 | gives a curve that fits within 40 cm | not sourced yet (the paper does not state it) |
 | `CORNUCOPIA_START_DROP_CM` | 6 | same reason; it puts the lip at 80.6 cm, so the 5th percentile (79.6 cm) always misses. That is a placeholder effect, not the paper's design | not sourced yet |
-| `splash_model.relative_splash` | sin^4.32 curve | matches 1 at 90 degrees and 0.05 at 30 degrees only | to be replaced by the paper's Eq. 7 |
+| `splash_model.relative_splash` | Fig. 2 band centre, digitised by hand (since Stage A; was sin^4.32) | the paper's Fig. 2, read off by hand (D30) | band edges tested in Stage C |
 
 ### Modelling assumptions
 
@@ -2387,6 +2445,25 @@ python -m tests.test_mesh
 ```
 
 **Correct output:** six `PASS` lines, then `6 of 6 tests passed`.
+
+The splash curve tests (seconds):
+
+```
+python -m tests.test_splash_model
+```
+
+**Correct output:** six `PASS` lines, then `6 of 6 tests passed`.
+
+Stage A, the paper's splash curve and the rescore (after `run_step5.py`;
+about 8 minutes):
+
+```
+python rescore_paper_splash.py
+```
+
+**Correct output:** a PRE-RUN CHECK list; two `CHECK ... OK` lines; the
+table, in which GA designs 1 and 2 beat both baselines under both curves;
+"Saved outputs\stageA_rescore.csv".
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 7 minutes, including about 1 minute to make the designs):

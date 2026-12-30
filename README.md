@@ -86,6 +86,7 @@ with NSGA-II and check the results on new users:
 ```
 python score_baselines.py
 python run_step5.py
+python make_final_figures.py
 ```
 
 Run all commands from the project folder (the folder this README is in).
@@ -119,6 +120,7 @@ Run all commands from the project folder (the folder this README is in).
 | `run_step5.py` | NSGA-II on the surrogate, then checks the best designs with the simulator on 1000 new users (after the full dataset) |
 | `run_step4.py` | Cross-validates the surrogate on the saved dataset rows and plots predicted against true |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
+| `make_final_figures.py` | Draws the final profile and GA convergence figures |
 | `score_baselines.py` | Scores the bowl and the Cornucopia on the dataset's crowd |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
 | `check_aiming.py` | Checks the aiming formula on 150 users and counts users out of reach |

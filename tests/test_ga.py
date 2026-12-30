@@ -71,6 +71,16 @@ def test_same_seed_gives_same_front():
     assert np.array_equal(first_genes, second_genes)
 
 
+def test_history_has_one_entry_per_generation():
+    """The convergence record has one [splash, miss] pair per generation, never rising."""
+    history = ga.run_nsga2_with_history(made_up_forests(), 1, TINY_POPULATION, TINY_GENERATIONS)
+    assert len(history) == TINY_GENERATIONS
+    # NSGA-II keeps the two ends of the front, so the best value never gets worse.
+    for generation in range(1, TINY_GENERATIONS):
+        assert history[generation][0] <= history[generation - 1][0] + 1e-12
+        assert history[generation][1] <= history[generation - 1][1] + 1e-12
+
+
 def test_count_broken_rules():
     """A valid design breaks 0 rules; one with every gene above its bounds breaks some."""
     middle = []
@@ -127,6 +137,7 @@ if __name__ == "__main__":
         test_nsga2_runs_on_tiny_problem,
         test_every_final_design_passes_the_constraints,
         test_same_seed_gives_same_front,
+        test_history_has_one_entry_per_generation,
         test_count_broken_rules,
         test_merge_fronts_keeps_only_unbeaten_designs,
         test_pick_spread_designs,

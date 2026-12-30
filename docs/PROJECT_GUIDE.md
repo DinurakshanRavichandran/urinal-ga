@@ -1005,6 +1005,31 @@ This choice is open: see `docs/DECISIONS.md`, D12.
     would show the front in more detail.
   - All results rest on the placeholder splash curve and crowd ranges.
 
+### Step 5e: Final figures (2026-12-30)
+
+- **What we did:**
+  - `ga.run_nsga2_with_history()`: the same NSGA-II run, recording the best
+    predicted splash and miss among the valid designs of each generation.
+    One new test.
+  - `make_final_figures.py` makes two figures:
+    - `outputs/final_profiles.png`: GA designs 1 and 2, the bowl and the
+      crowd Cornucopia, each with the aimed peak streams of 20 new users
+      (seed 2027), coloured as in Step 1;
+    - `outputs/ga_convergence.png`: seed 1, best predicted splash and miss
+      per generation, in two panels (their scales differ).
+- **Output:**
+  - Peak streams of 20 users: GA design 1: 17 at or below 30 degrees, 3
+    above, 0 missed; GA design 2: 15, 5, 0; bowl: 0, 20, 0; Cornucopia: 13,
+    5, 2 missed. The GA designs are tall, nearly upright walls leaning back
+    to the wall at the top, with a very low lip (about 160 mm): the streams
+    meet the upper wall at a glancing angle, and the low lip catches what
+    falls.
+  - Convergence (seed 1): best predicted splash 0.0404 → 0.0194, within
+    0.001 of its final value from generation 62; best predicted miss 0.3788
+    → 0.3712, from generation 12. So 200 generations are enough.
+- **Uncertain:** only peak streams are drawn; the dribble slices, which
+  carry 80% of the volume, are in the scores but not in the figure.
+
 ---
 
 ## 3. File guide
@@ -1031,7 +1056,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
 | `tests/test_aiming.py` | 8 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, the hybrid, one angle for all slices. | you, before trusting results |
 | `tests/test_surrogate.py` | 5 checks of the surrogate on made-up data with a known answer, so they do not need the dataset. | you, before trusting results |
-| `tests/test_ga.py` | 8 checks of the GA on a tiny made-up problem (every final design valid, same seed same front), the front helpers and the surrogate gate. | you, before trusting results |
+| `tests/test_ga.py` | 9 checks of the GA on a tiny made-up problem (every final design valid, same seed same front), the front helpers and the surrogate gate. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
@@ -1039,6 +1064,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
 | `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
+| `make_final_figures.py` | Draws the final figures: GA designs and baselines with streams (`outputs/final_profiles.png`) and GA convergence (`outputs/ga_convergence.png`). | you, for the report |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only) and pymoo (for the GA only). | `pip install -r requirements.txt` |
@@ -1694,6 +1720,15 @@ It reuses `warn_about_placeholders()` and `splash_free_for_display()` from
   `test_every_final_design_passes_the_constraints`,
   `test_same_seed_gives_same_front`.
 
+#### `run_nsga2_with_history(forests, seed, population_size, generations)`
+- **Does:** the same run as `run_nsga2()`, but pymoo calls a small inner
+  function after every generation, which records the lowest predicted splash
+  and the lowest predicted miss among the valid designs.
+- **Output:** a list with one [splash, miss] pair per generation.
+- **Check:** `test_history_has_one_entry_per_generation`: one pair per
+  generation, and neither value ever rises (NSGA-II always keeps the two
+  ends of the front).
+
 #### `merge_fronts(all_genes, all_objectives)`
 - **Does:** joins several runs' fronts and keeps only designs that no other
   design beats on both scores; sorted by splash.
@@ -1739,6 +1774,7 @@ It reuses `warn_about_placeholders()` and `splash_free_for_display()` from
 | `test_nsga2_runs_on_tiny_problem` | forests trained on 150 made-up designs: splash = first gene scaled to 0..1, miss = 1 − splash; 20 designs × 10 generations | at least 2 front designs; each objective reaches below 0.3 |
 | `test_every_final_design_passes_the_constraints` | the same, seed 2 | every front design breaks no rules |
 | `test_same_seed_gives_same_front` | two runs, seed 3 | identical genes |
+| `test_history_has_one_entry_per_generation` | tiny run, 10 generations | 10 pairs; neither value rises |
 | `test_count_broken_rules` | the middle of every range; every gene 50% too big | as `check_constraints()`; at least 7 |
 | `test_merge_fronts_keeps_only_unbeaten_designs` | 4 points, one beaten | 3 kept, sorted by splash |
 | `test_pick_spread_designs` | 11 evenly spaced points, pick 3; 4 points, pick 10 | rows 0, 5, 10; all 4 |
@@ -1861,6 +1897,26 @@ and prints PASS or FAIL.
   rest up to `number_to_score`, and prints progress every 50 designs.
 - **Check:** `python make_dataset.py 50` run twice: the second run says
   "50 designs already saved" and scores 0.
+
+### `make_final_figures.py`
+
+#### `peak_streams(profile_x_m, profile_z_m, crowd)`
+- **Does:** for each user, stands, aims and adds the aim error exactly as
+  `evaluate_design()` does, then simulates the peak-flow stream only.
+- **Output:** stream dictionaries for `run_step1.plot_streams()`.
+
+#### `count_results(streams)`
+- **Does:** counts streams caught at or below 30 degrees, caught above, and
+  missed.
+
+#### `make_profiles_figure()` and `make_convergence_figure()`
+- **Does:** draw and save `outputs/final_profiles.png` and
+  `outputs/ga_convergence.png`. The second trains the forests on the full
+  dataset and runs GA seed 1 with a record per generation (about 1.5
+  minutes); it prints from which generation each best value is within 0.001
+  of its end value.
+- **Check:** look at both figures: the convergence lines should flatten
+  well before generation 200.
 
 ### `score_baselines.py`
 
@@ -2086,7 +2142,7 @@ The Step 5 tests (about a minute):
 python -m tests.test_ga
 ```
 
-**Correct output:** eight `PASS` lines, then `8 of 8 tests passed`.
+**Correct output:** nine `PASS` lines, then `9 of 9 tests passed`.
 
 Make the training dataset. For a first check, score only the first 50 designs
 (about 7 minutes, including about 1 minute to make the designs):
@@ -2139,6 +2195,16 @@ seed; the baselines and a table of predicted against real scores on 1000
 new users; how many designs beat each baseline on both scores. It saves
 `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. With an
 unfinished dataset it only says how many designs it holds.
+
+Draw the final figures (after `run_step5.py`; about 2 minutes):
+
+```
+python make_final_figures.py
+```
+
+**Correct output:** two "Saved" lines, and for seed 1: splash 0.0404 →
+0.0194 (within 0.001 from generation 62), miss 0.3788 → 0.3712 (from
+generation 12).
 
 Check the crowd size (about 13 minutes):
 

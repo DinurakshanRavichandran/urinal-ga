@@ -234,3 +234,39 @@ def pick_spread_designs(front_objectives, number_to_pick):
 
     picked_rows.sort()
     return picked_rows
+
+
+def run_nsga2_with_history(forests, seed, population_size, generations):
+    """
+    Run NSGA-II once, recording the best predicted score of each generation.
+
+    Same run as run_nsga2() (same seed gives the same front), but after every
+    generation it records, among the valid designs in the population, the
+    lowest predicted value of each objective. Used for the convergence plot.
+
+    Inputs:
+        forests, seed, population_size, generations - as run_nsga2().
+    Output:
+        list of lists, one per generation: [best predicted splash_fraction,
+        best predicted miss_fraction]. A generation with no valid design
+        records [nan, nan].
+    """
+    history = []
+
+    # pymoo calls this function once per generation, with the algorithm.
+    def record_generation(algorithm):
+        objectives = algorithm.pop.get("F")
+        violations = algorithm.pop.get("CV")
+        best = [math.nan, math.nan]
+        for row in range(objectives.shape[0]):
+            if violations[row, 0] <= 0.0:
+                for column in range(2):
+                    if math.isnan(best[column]) or objectives[row, column] < best[column]:
+                        best[column] = objectives[row, column]
+        history.append(best)
+
+    problem = SurrogateProblem(forests)
+    algorithm = make_nsga2(population_size)
+    minimize(problem, algorithm, ("n_gen", generations), seed=seed, verbose=False,
+             callback=record_generation)
+    return history

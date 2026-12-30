@@ -411,7 +411,9 @@ file says *why* each choice was made.
   hit the bulge too, and the GA should see that cost. So landing on the
   target is no longer a pass/fail gate. `check_aiming.py` prints the
   free-flight distance as the check of the formula, the out-of-reach share,
-  and the landing and agreement counts for information only.
+  and the landing and agreement counts for information only. Users whose
+  angle is clipped to −60 or +60 degrees are counted apart and left out of
+  the free-flight check (a clipped angle cannot hit the target by design).
 - **Alternatives:**
   - horizontal launch for everyone (the paper's model, used until now);
   - re-aim every dribble slice (a man cannot do this);

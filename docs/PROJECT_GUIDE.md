@@ -809,6 +809,11 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Output:** 150 users, 93 out of reach (**62.0%**), 0 blocked, 57 clear;
   largest free-flight distance **0.81 mm**; 36 of 57 land within 2 cm, 34 of
   57 agree with the search.
+- **Later:** with the narrower crowd (Step 3r), 2 users on "design 1" had
+  their angle clipped to −60 degrees (the target is steeply below them), and
+  passed 10 and 15 mm from the target. That is the clip rule, not the
+  formula, so `check_aiming.py` now counts clipped users apart and leaves
+  them out of the free-flight check.
 
 ---
 
@@ -1531,6 +1536,8 @@ and prints PASS or FAIL.
   into out of reach, blocked (formula stream not caught) or clear. Prints
   the out-of-reach share, and the largest distance between an in-reach
   formula stream (in free flight) and the target: the check of the formula.
+  Users whose angle was clipped to −60 or +60 degrees are counted apart and
+  left out of that check, because a clipped angle cannot hit the target.
   For information only, it prints how many clear users land within 2 cm of
   the target and how many agree with the search within 1 degree. There is
   no pass/fail line (the landing gate was retired, D22).

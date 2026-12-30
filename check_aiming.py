@@ -11,9 +11,11 @@ into one of three groups:
     clear        - in reach and caught.
 It prints:
     - the share of users out of reach;
-    - for every in-reach user, how close the formula's peak stream passes to
-      the target in free flight (ignoring the urinal). This checks the
-      formula itself: it should be about 1 mm or less;
+    - for every in-reach user whose angle was not clipped to the allowed
+      range (AIM_MIN_DEG to AIM_MAX_DEG), how close the formula's peak
+      stream passes to the target in free flight (ignoring the urinal). This
+      checks the formula itself: it should be about 1 mm or less. Clipped
+      users are counted separately: by design they cannot hit the target;
     - for information, for the clear users (the only ones the hybrid aim,
       aiming.choose_aim_angle_deg, aims by the formula): how many land within
       LANDING_TOLERANCE_M of the target, and how many agree with the 1 degree
@@ -79,6 +81,7 @@ def main():
     number_agree = 0
     largest_difference_deg = 0.0
     largest_free_miss_m = 0.0
+    number_clipped = 0
     for name, profile_x_m, profile_z_m in check_profiles():
         surfaces = simulator.build_surfaces(profile_x_m, profile_z_m)
         target_x_m, target_z_m = aiming.aim_target_point(profile_x_m, profile_z_m)
@@ -97,17 +100,22 @@ def main():
 
             # Free flight: how close does the formula's peak stream pass to the
             # target, ignoring the urinal? Closest stream point to the target.
+            # An angle clipped to the allowed range cannot hit the target, so
+            # it is counted, not measured.
             aimed_user = users.make_user(user["inseam_height_cm"], distance_from_wall_cm,
                                          user["flow_rate_l_per_min"], formula_deg)
             stream_x_m, stream_z_m = stream.stream_trajectory(aimed_user, user["outlet_diameter_mm"])
-            free_miss_m = math.inf
-            for point_number in range(len(stream_x_m)):
-                distance_m = math.hypot(stream_x_m[point_number] - target_x_m,
-                                        stream_z_m[point_number] - target_z_m)
-                if distance_m < free_miss_m:
-                    free_miss_m = distance_m
-            if free_miss_m > largest_free_miss_m:
-                largest_free_miss_m = free_miss_m
+            if formula_deg <= config.AIM_MIN_DEG or formula_deg >= config.AIM_MAX_DEG:
+                number_clipped = number_clipped + 1
+            else:
+                free_miss_m = math.inf
+                for point_number in range(len(stream_x_m)):
+                    distance_m = math.hypot(stream_x_m[point_number] - target_x_m,
+                                            stream_z_m[point_number] - target_z_m)
+                    if distance_m < free_miss_m:
+                        free_miss_m = distance_m
+                if free_miss_m > largest_free_miss_m:
+                    largest_free_miss_m = free_miss_m
 
             # Is the formula's peak stream caught? If not, its path is blocked.
             result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
@@ -135,7 +143,9 @@ def main():
     print("  in reach, blocked:      " + str(number_blocked))
     print("  in reach, clear:        " + str(number_clear))
     print("Out-of-reach share:       " + str(round(100.0 * number_out_of_reach / total, 1)) + "%")
-    print("Free flight: largest distance between an in-reach formula stream and the target: "
+    print("In reach, angle clipped:  " + str(number_clipped) + " (to " + str(config.AIM_MIN_DEG)
+          + " or " + str(config.AIM_MAX_DEG) + " deg; not in the free-flight check)")
+    print("Free flight: largest distance between an unclipped formula stream and the target: "
           + str(round(1000.0 * largest_free_miss_m, 2)) + " mm")
     share_on_target = 0.0
     share_agree = 0.0

@@ -124,7 +124,22 @@ the baselines, with streams).
      its final value from generation 62.
    - Best predicted miss fell from 0.379 to 0.371, settling from generation 12.
    - The 5 seeds' fronts lie almost on top of each other.
-7. **Most of the remaining miss comes from the weak end of each void.**
+7. **Most of the caught volume lands at or below the critical angle on the
+   GA designs** (all slices, 1000 new users;
+   `outputs/fig_angle_histograms.png`):
+
+   | Design | Caught volume at or below 30 degrees |
+   |---|---|
+   | Baseline bowl | 0.0% |
+   | Cornucopia | 62.0% |
+   | GA design 1 | 92.8% |
+   | GA design 2 | 91.2% |
+
+   - On the bowl, every caught stream hits at 50 degrees or more.
+   - On the GA designs, streams hit from the lip (about 0.16 m) to about
+     0.8 m high, mostly at 10 to 30 degrees; nothing hits the top of the
+     wall (`outputs/fig_angle_maps.png`).
+8. **Most of the remaining miss comes from the weak end of each void.**
    - Designs 1 and 2 catch all 20 drawn peak streams, yet miss about 0.42 of
      the volume.
    - The lost urine is in the dribble slices, which carry 80% of the volume
@@ -172,8 +187,18 @@ the figures.
 |---|---|---|
 | `outputs/final_profiles.png` | GA designs 1 and 2, the bowl and the Cornucopia, with the peak streams of 20 new users (green: caught at 30 degrees or less; red: above; grey: missed) | `python make_final_figures.py` |
 | `outputs/ga_convergence.png` | Best predicted splash and miss per generation, GA seed 1 | `python make_final_figures.py` |
+| `outputs/fig_3d_renders.png` | The bowl, the Cornucopia and GA designs 1 and 2, each side profile extruded 400 mm wide and drawn in 3D, same view | `python make_paper_figures.py` |
+| `outputs/fig_angle_maps.png` | The same four surfaces coloured by the mean impact angle (volume-weighted) of the caught streams in each 20 mm height band: green below 30 degrees, red above, grey where nothing hits. All slices, 1000 new users | `python make_paper_figures.py` |
+| `outputs/fig_angle_histograms.png` | Share of the caught volume in 10 degree bands from 0 to 90 degrees, with a line at 30 degrees and the percentage at or below 30 degrees, for the four designs | `python make_paper_figures.py` |
 | `outputs/step5_pareto.png` | The 5 seeds' fronts, the joined front, the 10 verified designs (predicted and real) and both baselines | `python run_step5.py` |
 | `outputs/step4_predicted_vs_true.png` | Surrogate: cross-validated prediction against the true score, for both scores | `python run_step4.py` |
+
+**Caption note for `fig_3d_renders.png` and `fig_angle_maps.png`:**
+"visualisation of the 2D profile, extruded; the simulation itself is 2D".
+The extrusion width (400 mm) is for drawing only and enters no calculation.
+In `fig_angle_maps.png` the colour bar is stretched below 30 degrees (half
+the bar covers 0 to 30 degrees, half 30 to 90), so the change from green to
+red falls at the critical angle.
 
 The table of verified designs is saved as `outputs/step5_verified.csv`. The
 earlier `outputs/step1_compare.png` and `outputs/step2_scores.png` come from

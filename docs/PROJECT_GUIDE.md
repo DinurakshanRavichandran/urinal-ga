@@ -1069,6 +1069,9 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** the colour bar is stretched below 30 degrees (half the bar
   for 0 to 30, half for 30 to 90), so the change from green to red sits at
   the critical angle; read angles off the bar, not by eye.
+- **Also:** `docs/RESULTS_SUMMARY.md` now lists the three figures, the
+  caption note "visualisation of the 2D profile, extruded; the simulation
+  itself is 2D", and the 30 degree shares as finding 7.
 
 ---
 

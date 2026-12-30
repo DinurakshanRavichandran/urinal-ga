@@ -1038,6 +1038,38 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   and the file name of every figure. No code changed.
 - **Why:** one place with every result the report needs.
 
+### Step 5g: Paper-style figures (2026-12-30)
+
+- **What we did:**
+  - `evaluate_design()` now also returns each caught stream's hit height
+    (`hit_heights_m`) and volume (`caught_volumes`), next to its angle. The
+    scores do not change.
+  - New script `make_paper_figures.py`, for the bowl, the crowd Cornucopia
+    and GA designs 1 and 2:
+    - `outputs/fig_3d_renders.png`: each side profile extruded 400 mm wide
+      and drawn in 3D, same view for all (a visualisation only: the
+      simulation is 2D);
+    - `outputs/fig_angle_maps.png`: the same surfaces coloured by the mean
+      impact angle (weighted by volume) of the caught streams in each 20 mm
+      height band; green below 30 degrees, red above, grey where nothing
+      hits;
+    - `outputs/fig_angle_histograms.png`: the share of caught volume in
+      10 degree bands, with a line at 30 degrees and the percentage at or
+      below 30 degrees.
+  - Figures 2 and 3 use every slice of the 1000 new users of Step 5.
+- **Why:** figures in the style of Thurairajah et al. 2025, for the report.
+- **Output:**
+  - The four designs' scores came out exactly as in Step 5 (bowl 0.4736
+    and 0.4466; Cornucopia 0.0170, 0.6334; design 1 0.0104, 0.4318; design
+    2 0.0123, 0.4212), so the figures use the same simulation.
+  - Caught volume at or below 30 degrees: bowl **0.0%**, Cornucopia
+    **62.0%**, GA design 1 **92.8%**, GA design 2 **91.2%**.
+  - On the GA designs, streams hit between about 0.17 and 0.8 m high;
+    nothing hits the top part of the wall.
+- **Uncertain:** the colour bar is stretched below 30 degrees (half the bar
+  for 0 to 30, half for 30 to 90), so the change from green to red sits at
+  the critical angle; read angles off the bar, not by eye.
+
 ---
 
 ## 3. File guide
@@ -1072,6 +1104,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
 | `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
+| `make_paper_figures.py` | Draws paper-style figures for the bowl, the Cornucopia and GA designs 1 and 2: 3D extrusions, angle maps on the surfaces, and angle histograms. | you, for the report |
 | `make_final_figures.py` | Draws the final figures: GA designs and baselines with streams (`outputs/final_profiles.png`) and GA convergence (`outputs/ga_convergence.png`). | you, for the report |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
@@ -1472,7 +1505,9 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Does:** scores one urinal profile on a whole crowd.
 - **Inputs:** the profile (two arrays, m); a list of users from `make_population`.
 - **Output:** a dictionary with `splash_fraction`, `miss_fraction`,
-  `angles_deg` (every caught stream's angle), `aim_angles_deg` (every user's
+  `angles_deg` (every caught stream's angle), `hit_heights_m` and
+  `caught_volumes` (each caught stream's hit height and volume, in the same
+  order; for the paper-style figures), `aim_angles_deg` (every user's
   launch angle) and `number_of_streams`.
 - **Why:** this is the score the GA will try to lower.
 - **Maths:** first find the urinal's front with `urinal_front_m()`, and the
@@ -1927,6 +1962,44 @@ and prints PASS or FAIL.
 - **Check:** look at both figures: the convergence lines should flatten
   well before generation 200.
 
+### `make_paper_figures.py`
+
+#### `figure_designs()`
+- **Does:** gives the four designs as (name, x, z): the bowl, the crowd
+  Cornucopia, and rows 1 and 2 of `outputs/step5_verified.csv` decoded.
+
+#### `extruded_surface(profile_x_m, profile_z_m)`
+- **Does:** repeats the side profile at 5 positions across a 400 mm width,
+  giving the three grids a 3D surface plot needs.
+- **Check:** every row of the x and z grids is one profile point repeated;
+  the y grid runs from −0.2 to 0.2 m.
+
+#### `setup_3d_axes(axes, title)` and `draw_profile_edges(axes, ...)`
+- **Does:** the same limits, view (elevation 35, azimuth −55 degrees),
+  ticks and labels on every panel; the profile drawn as a dark line on both
+  side edges.
+
+#### `band_mean_angles(profile_z_m, hit_heights_m, angles_deg, volumes)`
+- **Does:** splits the profile's height into 20 mm bands and, for each band,
+  works out the mean impact angle of the caught streams that hit there,
+  weighted by volume: sum(volume × angle) / sum(volume). Bands with no hits
+  get "nan" (drawn grey).
+- **Check by hand:** two streams in one band, 20 degrees with volume 0.2 and
+  40 degrees with volume 0.6: (0.2 × 20 + 0.6 × 40) / 0.8 = 35 degrees.
+
+#### `angle_band_shares(angles_deg, volumes)`
+- **Does:** the share of the caught volume in each 10 degree band from 0 to
+  90, and the share at or below 30 degrees. An angle that counts as "at or
+  below 30" for display (0.1 degree tolerance) goes in the 20 to 30 band, so
+  the bars and the percentage agree.
+- **Check:** the shares add up to 1; the green bars add up to the printed
+  percentage.
+
+#### `make_renders()`, `make_angle_maps()`, `make_histograms()`, `main()`
+- **Does:** draw and save the three figures. `main()` scores the four designs
+  once on the 1000 new users and passes the results to both angle figures.
+- **Check:** the printed scores must match the Step 5 table.
+
 ### `score_baselines.py`
 
 #### `baseline_profiles()`
@@ -2204,6 +2277,16 @@ seed; the baselines and a table of predicted against real scores on 1000
 new users; how many designs beat each baseline on both scores. It saves
 `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. With an
 unfinished dataset it only says how many designs it holds.
+
+Draw the paper-style figures (after `run_step5.py`; about 3 minutes):
+
+```
+python make_paper_figures.py
+```
+
+**Correct output:** three "Saved" lines; the four designs' scores as in the
+Step 5 table; caught volume at or below 30 degrees: bowl 0.0%, Cornucopia
+62.0%, GA design 1 92.8%, GA design 2 91.2%.
 
 Draw the final figures (after `run_step5.py`; about 2 minutes):
 

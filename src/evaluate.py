@@ -81,6 +81,11 @@ def evaluate_design(profile_x_m, profile_z_m, population):
             "miss_fraction"     - missed volume / total volume (0 to 1).
             "angles_deg"        - list of impact angles of every caught
                                   stream, in degrees (for plots).
+            "hit_heights_m"     - list of the height where each caught stream
+                                  hit, in metres, same order as angles_deg
+                                  (for plots).
+            "caught_volumes"    - list of the volume each caught stream
+                                  carried, same order as angles_deg.
             "aim_angles_deg"    - list of every user's launch angle (best aim
                                   plus aim error), in degrees.
             "number_out_of_reach" - how many users' peak streams could not
@@ -94,6 +99,8 @@ def evaluate_design(profile_x_m, profile_z_m, population):
     missed_volume = 0.0
     splash_volume = 0.0
     angles_deg = []
+    hit_heights_m = []
+    caught_volumes = []
     aim_angles_deg = []
     number_out_of_reach = 0
     number_blocked = 0
@@ -136,6 +143,8 @@ def evaluate_design(profile_x_m, profile_z_m, population):
             if result["result"] == "caught":
                 splash_volume = splash_volume + volume * splash_model.relative_splash(result["angle_deg"])
                 angles_deg.append(result["angle_deg"])
+                hit_heights_m.append(result["hit_z_m"])
+                caught_volumes.append(volume)
             else:
                 missed_volume = missed_volume + volume
 
@@ -145,6 +154,8 @@ def evaluate_design(profile_x_m, profile_z_m, population):
         "splash_fraction": splash_volume / total_volume,
         "miss_fraction": missed_volume / total_volume,
         "angles_deg": angles_deg,
+        "hit_heights_m": hit_heights_m,
+        "caught_volumes": caught_volumes,
         "aim_angles_deg": aim_angles_deg,
         "number_out_of_reach": number_out_of_reach,
         "number_blocked": number_blocked,

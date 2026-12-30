@@ -76,8 +76,9 @@ python -m tests.test_ga
 
 `run_step4.py` needs `outputs/dataset.csv`. `run_step5.py` needs the full
 dataset (2000 rows). The two figure scripts need `outputs/step5_verified.csv`
-from `run_step5.py`. The submission zip already holds `outputs/dataset.csv`,
-so the 3-hour step can be skipped.
+from `run_step5.py`. The submission zip already holds `outputs/dataset.csv`
+and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
+15-minute Step 5 run can be skipped before making the figures.
 
 ## Folder guide
 

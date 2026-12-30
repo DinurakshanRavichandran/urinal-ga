@@ -3,6 +3,12 @@
 **Result: the full 2000-design run was NOT started.** One gate failed: the
 landing gate (aiming). All other gates passed. Details and suggestions below.
 
+**Update (2026-12-30, after the report): the landing gate is retired.** The
+formula is verified: every in-reach formula stream passes within 1 mm of the
+target in free flight (largest 0.81 mm). Streams caught by a bulging wall
+before the target are real behaviour, not errors. See D22 in
+`docs/DECISIONS.md`.
+
 ## Gates
 
 | Gate | Needed | Result | |

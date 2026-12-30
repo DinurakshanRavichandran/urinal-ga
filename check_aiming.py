@@ -9,12 +9,17 @@ into one of three groups:
     blocked      - in reach, but the formula's peak stream is not caught by
                    the urinal (something is in the way);
     clear        - in reach and caught.
-For the clear users (the only ones the hybrid aim, aiming.choose_aim_angle_deg,
-aims by the formula) it checks:
-    - the landing gate: how many formula-aimed peak streams land within
-      LANDING_TOLERANCE_M of the target (PASS if at least REQUIRED_SHARE do);
-    - for information: how many agree with the 1 degree search
-      (aiming.aim_by_search) within 1 degree.
+It prints:
+    - the share of users out of reach;
+    - for every in-reach user, how close the formula's peak stream passes to
+      the target in free flight (ignoring the urinal). This checks the
+      formula itself: it should be about 1 mm or less;
+    - for information, for the clear users (the only ones the hybrid aim,
+      aiming.choose_aim_angle_deg, aims by the formula): how many land within
+      LANDING_TOLERANCE_M of the target, and how many agree with the 1 degree
+      search (aiming.aim_by_search) within 1 degree. A stream caught by a
+      bulging wall before the target is real behaviour, not an error, so
+      this is no longer a pass/fail gate (docs/DECISIONS.md, D22).
 
 Run from the project folder with:
     python check_aiming.py
@@ -33,11 +38,10 @@ from src import simulator
 from src import stream
 from src import users
 
-# Users per profile; how close to the target a formula-aimed stream must
-# land, in metres; and the share of clear users that must land that close.
+# Users per profile, and how close to the target a stream must land to
+# count as "on the target", in metres.
 USERS_PER_PROFILE = 30
 LANDING_TOLERANCE_M = 0.02
-REQUIRED_SHARE = 0.95
 
 
 def check_profiles():
@@ -61,7 +65,7 @@ def check_profiles():
 
 def main():
     """
-    Count the groups and the agreement, and print them with a pass/fail line.
+    Count the groups, the free-flight check and the agreement, and print them.
 
     Inputs: none.  Outputs: none (prints the counts).
     """
@@ -74,6 +78,7 @@ def main():
     number_on_target = 0
     number_agree = 0
     largest_difference_deg = 0.0
+    largest_free_miss_m = 0.0
     for name, profile_x_m, profile_z_m in check_profiles():
         surfaces = simulator.build_surfaces(profile_x_m, profile_z_m)
         target_x_m, target_z_m = aiming.aim_target_point(profile_x_m, profile_z_m)
@@ -90,10 +95,21 @@ def main():
                 number_out_of_reach = number_out_of_reach + 1
                 continue
 
-            # Is the formula's peak stream caught? If not, its path is blocked.
+            # Free flight: how close does the formula's peak stream pass to the
+            # target, ignoring the urinal? Closest stream point to the target.
             aimed_user = users.make_user(user["inseam_height_cm"], distance_from_wall_cm,
                                          user["flow_rate_l_per_min"], formula_deg)
             stream_x_m, stream_z_m = stream.stream_trajectory(aimed_user, user["outlet_diameter_mm"])
+            free_miss_m = math.inf
+            for point_number in range(len(stream_x_m)):
+                distance_m = math.hypot(stream_x_m[point_number] - target_x_m,
+                                        stream_z_m[point_number] - target_z_m)
+                if distance_m < free_miss_m:
+                    free_miss_m = distance_m
+            if free_miss_m > largest_free_miss_m:
+                largest_free_miss_m = free_miss_m
+
+            # Is the formula's peak stream caught? If not, its path is blocked.
             result = simulator.simulate(stream_x_m, stream_z_m, profile_x_m, profile_z_m)
             if result["result"] != "caught":
                 number_blocked = number_blocked + 1
@@ -118,18 +134,17 @@ def main():
     print("  out of reach:           " + str(number_out_of_reach))
     print("  in reach, blocked:      " + str(number_blocked))
     print("  in reach, clear:        " + str(number_clear))
+    print("Out-of-reach share:       " + str(round(100.0 * number_out_of_reach / total, 1)) + "%")
+    print("Free flight: largest distance between an in-reach formula stream and the target: "
+          + str(round(1000.0 * largest_free_miss_m, 2)) + " mm")
     share_on_target = 0.0
     share_agree = 0.0
     if number_clear > 0:
         share_on_target = number_on_target / number_clear
         share_agree = number_agree / number_clear
-    print("Landing gate: clear users whose formula stream lands within "
+    print("For information: clear users whose formula stream lands within "
           + str(round(100.0 * LANDING_TOLERANCE_M)) + " cm of the target: " + str(number_on_target)
           + " of " + str(number_clear) + " (" + str(round(100.0 * share_on_target, 1)) + "%)")
-    if share_on_target >= REQUIRED_SHARE:
-        print("PASS: at least " + str(round(100.0 * REQUIRED_SHARE)) + "% land on the target")
-    else:
-        print("FAIL: fewer than " + str(round(100.0 * REQUIRED_SHARE)) + "% land on the target")
     print("For information: formula and search agree within 1 deg for " + str(number_agree)
           + " of " + str(number_clear) + " (" + str(round(100.0 * share_agree, 1)) + "%);"
           + " largest difference " + str(round(largest_difference_deg, 2)) + " deg")

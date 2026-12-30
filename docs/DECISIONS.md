@@ -403,6 +403,15 @@ file says *why* each choice was made.
   **target definition** (halfway along the surface) is the problem: it can be
   hidden from the user. A visible target is **to be decided** (see
   `docs/OVERNIGHT_REPORT.md`).
+- **Landing gate retired (2026-12-30, your decision).** The formula is
+  verified: every in-reach formula stream passes within 1 mm of the target in
+  free flight (largest 0.81 mm, 150 users), and the hand check gives
+  −15.20 degrees. A stream caught by a bulging wall before it reaches the
+  target is **real behaviour, not an error**: a real user aiming there would
+  hit the bulge too, and the GA should see that cost. So landing on the
+  target is no longer a pass/fail gate. `check_aiming.py` prints the
+  free-flight distance as the check of the formula, the out-of-reach share,
+  and the landing and agreement counts for information only.
 - **Alternatives:**
   - horizontal launch for everyone (the paper's model, used until now);
   - re-aim every dribble slice (a man cannot do this);

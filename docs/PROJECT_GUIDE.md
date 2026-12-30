@@ -797,6 +797,19 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** see the suggestions in `docs/OVERNIGHT_REPORT.md`: a target
   the user can see; what "blocked" should mean; 62% of users out of reach.
 
+### Step 3q: The landing gate is retired (2026-12-30)
+
+- **What we did:** `check_aiming.py` no longer prints PASS or FAIL. It now
+  prints the out-of-reach share and, for every in-reach user, how close the
+  formula's peak stream passes to the target in free flight (ignoring the
+  urinal). The landing and agreement counts stay, for information.
+- **Why:** the formula is right (every free path passes within 1 mm of the
+  target). A stream caught by a bulge before the target is what would really
+  happen, not a mistake, so it should not stop the run.
+- **Output:** 150 users, 93 out of reach (**62.0%**), 0 blocked, 57 clear;
+  largest free-flight distance **0.81 mm**; 36 of 57 land within 2 cm, 34 of
+  57 agree with the search.
+
 ---
 
 ## 3. File guide
@@ -826,7 +839,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
-| `check_aiming.py` | Checks the aiming formula against the angle search on 150 users, and counts out-of-reach and blocked users. | you, to judge the hybrid aim |
+| `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy. | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -1515,12 +1528,16 @@ and prints PASS or FAIL.
 
 #### `main()`
 - **Does:** for the first 30 crowd users on each profile, sorts each user
-  into out of reach, blocked (formula stream not caught) or clear. For the
-  clear users it applies the **landing gate**: PASS if at least 95% of their
-  formula-aimed peak streams land within 2 cm of the target. For information
-  it also prints how many agree with the search within 1 degree.
-- **Check:** with the current placeholders it prints 93, 0 and 57; landing
-  gate 36 of 57 (63.2%), FAIL; agreement 34 of 57 (59.6%).
+  into out of reach, blocked (formula stream not caught) or clear. Prints
+  the out-of-reach share, and the largest distance between an in-reach
+  formula stream (in free flight) and the target: the check of the formula.
+  For information only, it prints how many clear users land within 2 cm of
+  the target and how many agree with the search within 1 degree. There is
+  no pass/fail line (the landing gate was retired, D22).
+- **Check:** with the old crowd ranges it prints 93, 0 and 57 (62.0% out of
+  reach), free flight 0.81 mm, landing 36 of 57, agreement 34 of 57. By hand:
+  the free-flight distance should be about the stream's point spacing or
+  less (about 1 mm at 2 m/s and 0.0005 s steps).
 
 ### `check_crowd_size.py`
 

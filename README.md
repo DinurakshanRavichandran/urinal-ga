@@ -126,6 +126,7 @@ Run all commands from the project folder (the folder this README is in).
 | `check_aiming.py` | Checks the aiming formula on 150 users and counts users out of reach |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |
 | `docs/DECISIONS.md` | Every design choice: option chosen, alternatives, reason, evidence |
+| `docs/RESULTS_SUMMARY.md` | Final results for the report: surrogate accuracy, verified GA designs, baselines, findings, limitations, figures |
 | `docs/OVERNIGHT_REPORT.md` | Overnight checks before the full dataset run, and why it did not start |
 | `outputs/` | Generated plots (not stored in git) |
 

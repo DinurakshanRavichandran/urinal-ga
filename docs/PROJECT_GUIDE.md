@@ -1030,6 +1030,14 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** only peak streams are drawn; the dribble slices, which
   carry 80% of the volume, are in the scores but not in the figure.
 
+### Step 5f: Results summary for the report (2026-12-30)
+
+- **What we did:** wrote `docs/RESULTS_SUMMARY.md`. It has the method in
+  brief, the surrogate table, the baselines on both crowds, the verified
+  designs, the genes of designs 1 and 2, the key findings, the limitations
+  and the file name of every figure. No code changed.
+- **Why:** one place with every result the report needs.
+
 ---
 
 ## 3. File guide
@@ -1073,6 +1081,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `README.md` | Short project summary and how to run it. | readers of the repository |
 | `docs/PROJECT_GUIDE.md` | This guide. | you |
 | `docs/DECISIONS.md` | One entry per design choice: option chosen, alternatives, reason, evidence (or "to be tested"). | you, in the viva |
+| `docs/RESULTS_SUMMARY.md` | The final results for the report: surrogate accuracy, verified GA designs, baselines, key findings, limitations, and the file name of every figure. | you, for the report |
 | `docs/OVERNIGHT_REPORT.md` | The overnight checks of 2026-12-30: gates, aiming diagnosis, first 50 designs, baselines, crowd check, and why the full run did not start. | you, before deciding on the full run |
 
 ---

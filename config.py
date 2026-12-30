@@ -133,15 +133,25 @@ INSEAM_HEIGHT_SD_CM = ((INSEAM_HEIGHT_95TH_CM - INSEAM_HEIGHT_5TH_CM)
 STANDING_DISTANCE_RANGE_CM = (10.0, 30.0)
 
 # Peak flow rate: uniform between these two values, in litres per minute.
-# [TODO] PLACEHOLDER distribution. The two ends are the paper's lowest and
-# highest tested flow rates (0.4 and 1.9 L/min), but a uniform spread between
-# them is NOT sourced. Replace with a sourced flow-rate distribution.
-PEAK_FLOW_RANGE_L_PER_MIN = (0.4, 1.9)
+# [TODO] PLACEHOLDER distribution. The two ends are the paper's medium and
+# high tested flow rates (0.7 and 1.9 L/min); the paper's low rate (0.4) is
+# left out because the dribble slices already cover low flow. A uniform
+# spread is NOT sourced. Replace with a sourced peak-flow distribution.
+# [CHOICE] narrowed from 0.4 to 1.9 (see docs/DECISIONS.md, D23).
+PEAK_FLOW_RANGE_L_PER_MIN = (0.7, 1.9)
 
 # Outlet diameter: uniform between these two values, in millimetres.
-# [CHOICE] the smallest and largest of our sensitivity cases (3 and 7 mm),
-# inside the sourced range OUTLET_DIAMETER_RANGE_MM (Wheeler et al. 2012).
-POPULATION_OUTLET_DIAMETER_RANGE_MM = (3.0, 7.0)
+# [TODO] PLACEHOLDER distribution, inside the sourced range
+# OUTLET_DIAMETER_RANGE_MM (Wheeler et al. 2012). The uniform spread is NOT
+# sourced.
+# [CHOICE] narrowed from 3 to 7 mm (see docs/DECISIONS.md, D23): drawing
+# low flow and a wide outlet independently made unrealistically slow jets.
+POPULATION_OUTLET_DIAMETER_RANGE_MM = (3.0, 5.0)
+
+# Sensitivity case for later (not used by any script yet): the old, wider
+# crowd ranges, to test how much the narrowing changes the GA's answer.
+SENSITIVITY_WIDE_PEAK_FLOW_RANGE_L_PER_MIN = (0.4, 1.9)
+SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM = (3.0, 7.0)
 
 # Aim error: normal distribution with mean 0, in degrees. It is added to the
 # angle the user aims at (see "Aiming" below); a positive error points the
@@ -410,6 +420,7 @@ TODO_VALUES = [
     "DESIGN_SOURCE_DISTANCE_CM",
     "STANDING_DISTANCE_RANGE_CM",
     "PEAK_FLOW_RANGE_L_PER_MIN",
+    "POPULATION_OUTLET_DIAMETER_RANGE_MM",
     "AIM_ERROR_SD_DEG",
     "DRIBBLE_FLOW_FRACTIONS",
     "DRIBBLE_VOLUME_SHARES",

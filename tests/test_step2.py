@@ -75,6 +75,16 @@ def test_population_outlet_range_inside_sourced_range():
     """The crowd's outlet diameters must lie inside the sourced physiological range."""
     assert config.POPULATION_OUTLET_DIAMETER_RANGE_MM[0] >= config.OUTLET_DIAMETER_RANGE_MM[0]
     assert config.POPULATION_OUTLET_DIAMETER_RANGE_MM[1] <= config.OUTLET_DIAMETER_RANGE_MM[1]
+    # The wide sensitivity case must also stay inside the sourced range.
+    assert config.SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM[0] >= config.OUTLET_DIAMETER_RANGE_MM[0]
+    assert config.SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM[1] <= config.OUTLET_DIAMETER_RANGE_MM[1]
+
+
+def test_crowd_flow_range_inside_paper_flow_rates():
+    """The crowd's peak flows lie between the paper's lowest and highest tested rates."""
+    assert config.PEAK_FLOW_RANGE_L_PER_MIN[0] >= min(config.FLOW_RATES_L_PER_MIN)
+    assert config.PEAK_FLOW_RANGE_L_PER_MIN[1] <= max(config.FLOW_RATES_L_PER_MIN)
+    assert config.PEAK_FLOW_RANGE_L_PER_MIN[0] < config.PEAK_FLOW_RANGE_L_PER_MIN[1]
 
 
 def test_dribble_settings_are_consistent():
@@ -146,6 +156,7 @@ if __name__ == "__main__":
         test_crowd_values_follow_config,
         test_inseam_spread_matches_hand_calculation,
         test_population_outlet_range_inside_sourced_range,
+        test_crowd_flow_range_inside_paper_flow_rates,
         test_dribble_settings_are_consistent,
         test_scores_are_between_0_and_1,
         test_same_seed_gives_same_scores,

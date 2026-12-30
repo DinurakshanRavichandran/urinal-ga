@@ -203,8 +203,9 @@ user data  ->  stream  ->  urinal profile  ->  simulator  ->  splash / miss  -> 
   - an inseam height (normal: mean 86.6 cm, standard deviation 4.16 cm);
   - a standing distance (uniform, 30 to 50 cm, placeholder; 10 to 30 cm from
     the urinal's front edge since Step 3j);
-  - a peak flow rate (uniform, 0.4 to 1.9 L/min, placeholder);
-  - an outlet diameter (uniform, 3 to 7 mm);
+  - a peak flow rate (uniform, 0.4 to 1.9 L/min, placeholder; 0.7 to 1.9
+    since Step 3r);
+  - an outlet diameter (uniform, 3 to 7 mm; 3 to 5 mm since Step 3r);
   - an aim error (normal: mean 0, standard deviation 5 degrees, placeholder).
 
   We also added the "dribble" settings to `config.py` (used in Step 2c), and
@@ -815,6 +816,26 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   formula, so `check_aiming.py` now counts clipped users apart and leaves
   them out of the free-flight check.
 
+### Step 3r: Narrower crowd ranges for flow and outlet size (2026-12-30)
+
+- **What we did:** in `config.py`, the crowd's peak flow is now uniform from
+  **0.7 to 1.9 L/min** (was 0.4 to 1.9) and its outlet diameter from **3 to
+  5 mm** (was 3 to 7). The old ranges are kept under the names
+  `SENSITIVITY_WIDE_PEAK_FLOW_RANGE_L_PER_MIN` and
+  `SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM`, for a sensitivity run later.
+  One new test: the crowd's flows lie between the paper's lowest and highest
+  rates. The outlet test also checks the wide case.
+- **Why:** drawing low flow and a wide outlet separately made jets far too
+  slow (0.17 m/s), so 62% of users could not reach the middle of the wall.
+  Low flow is still covered by the dribble slices (down to 10% of peak).
+- **Output (`python check_aiming.py`):** 150 users, **34 out of reach
+  (22.7%)**, 0 blocked, 116 clear; 2 clipped to −60 degrees; free flight
+  0.98 mm; 88 of 116 land within 2 cm of the target; 88 of 116 agree with the
+  search.
+- **Uncertain:** both ranges are still placeholders. Hand check of the
+  slowest new jet: 0.7 L/min = 1.167e-5 m³/s through 5 mm (area 1.963e-5 m²)
+  gives 0.59 m/s, against 0.17 m/s before.
+
 ---
 
 ## 3. File guide
@@ -837,7 +858,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/surrogate.py` | Placeholder for the ML surrogate. No code yet. | nothing yet |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
-| `tests/test_step2.py` | 11 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
+| `tests/test_step2.py` | 12 checks for the crowd and the scores: same seed gives the same crowd and the same scores, values follow `config.py`, the crowd ranges lie inside their sources, scores lie between 0 and 1, a design that catches nothing misses everything, users stand in front of the urinal's front edge. | you, before trusting results |
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
 | `tests/test_aiming.py` | 8 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, the hybrid, one angle for all slices. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
@@ -1455,7 +1476,8 @@ and prints PASS or FAIL.
 | `test_different_seed_gives_different_crowd` | seeds 7 and 8 | first user differs |
 | `test_crowd_values_follow_config` | 1000 users with the project seed | every value inside its range; inseam mean and sd within 0.5 cm of 86.6 and 4.16 |
 | `test_inseam_spread_matches_hand_calculation` | the sd in `config.py` | (93.3 − 79.6) / 3.29 = 4.164 |
-| `test_population_outlet_range_inside_sourced_range` | 3 to 7 mm | inside 2 to 10.5 mm |
+| `test_population_outlet_range_inside_sourced_range` | 3 to 5 mm, and the wide case 3 to 7 mm | inside 2 to 10.5 mm |
+| `test_crowd_flow_range_inside_paper_flow_rates` | 0.7 to 1.9 L/min | inside the paper's 0.4 to 1.9 L/min |
 | `test_dribble_settings_are_consistent` | dribble lists | same length; shares add up to 1 |
 | `test_scores_are_between_0_and_1` | 40 users on the bowl and the Cornucopia | both scores between 0 and 1; 200 streams each |
 | `test_same_seed_gives_same_scores` | the bowl scored twice on crowds with seed 3 | identical scores and angles |
@@ -1600,7 +1622,7 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `URETHRA_OUTLET_DIAMETERS_MM` = [3, 5, 7] | sensitivity cases, run one at a time | our choice, inside the sourced range (checked by a test) |
 | `SPLASH_FREE_TOLERANCE_DEG` = 0.1 | labelling hits splash-free in tables and plots only | numerical: covers the Euler step error (about 0.01 degrees) with a margin |
 | `INSEAM_HEIGHT_MEAN_CM` = 86.6, `INSEAM_HEIGHT_SD_CM` = 4.16 | the crowd's inseam heights | paper's percentiles; the normal shape is our choice; sd = (93.3 − 79.6) / (2 × 1.645) |
-| `POPULATION_OUTLET_DIAMETER_RANGE_MM` = (3.0, 7.0) | the crowd's outlet diameters (uniform) | our choice: the ends of our sensitivity cases, inside the Wheeler et al. 2012 range (checked by a test) |
+| `SENSITIVITY_WIDE_PEAK_FLOW_RANGE_L_PER_MIN` = (0.4, 1.9), `SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM` = (3.0, 7.0) | the old crowd ranges, kept as a sensitivity case (not used yet) | our choice (D23) |
 | `POPULATION_SIZE` = 1000, `POPULATION_SEED` = 42 | size of the crowd, and its fixed seed | numerical choice; any fixed seed works, it only has to be the same for every design |
 | `DATASET_SIZE` = 2000 | number of random designs scored for the ML training data | numerical: a starting size |
 | `DATASET_CROWD_SIZE` = 300 | crowd size for the dataset (the first 300 users of the seed-42 crowd) | numerical, to save time; checked by `check_crowd_size.py` |
@@ -1619,7 +1641,8 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 |---|---|---|---|
 | `DESIGN_SOURCE_DISTANCE_CM` | 40 | only so the code runs; Step 1's users and the Cornucopia's design point, measured from the wall | not sourced yet (the paper does not state it) |
 | `STANDING_DISTANCE_RANGE_CM` | 10 to 30 (uniform), from the urinal's front edge | 30 to 50 cm from the front made almost every stream fall short (Step 3f); no published source found | not sourced yet; sensitivity to be tested |
-| `PEAK_FLOW_RANGE_L_PER_MIN` | 0.4 to 1.9 (uniform) | the ends are the paper's tested flow rates; the uniform spread is not sourced | not sourced yet |
+| `PEAK_FLOW_RANGE_L_PER_MIN` | 0.7 to 1.9 (uniform) | the paper's medium and high flow rates; low flow is covered by the dribble slices; 0.4 to 1.9 made jets too slow (D23) | not sourced yet |
+| `POPULATION_OUTLET_DIAMETER_RANGE_MM` | 3 to 5 (uniform) | inside Wheeler et al. 2012 (checked by a test); 3 to 7 made jets too slow (D23); the uniform spread is not sourced | not sourced yet |
 | `AIM_ERROR_SD_DEG` | 5 | only so the code runs | not sourced yet |
 | `DRIBBLE_FLOW_FRACTIONS` | 1.0, 0.75, 0.5, 0.25, 0.1 of peak | an example of flow falling to a dribble | not sourced yet (needs a flow-time curve) |
 | `DRIBBLE_VOLUME_SHARES` | 0.2 each | equal shares assume nothing about how long each slice lasts | not sourced yet |

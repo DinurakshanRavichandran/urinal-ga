@@ -52,6 +52,8 @@ file says *why* each choice was made.
 
 - **Chosen:** run 3, 5 and 7 mm in Step 1; draw uniformly from 3 to 7 mm in
   the Step 2 crowd. Both lie inside 2 to 10.5 mm (Wheeler et al. 2012).
+  (Since D23 the crowd draws from 3 to 5 mm; 3 to 7 mm is kept as a
+  sensitivity case.)
 - **Alternatives:** one fixed diameter; the full 2 to 10.5 mm range.
 - **Reason:** the diameter varies between people and changes the stream a lot,
   so no single value is honest. 3 to 7 mm keeps away from the extremes.
@@ -451,3 +453,27 @@ file says *why* each choice was made.
   the weaker slices. The target point, and whether men aim like this, are
   **to be sourced**; how much the target fraction changes the GA's answer is
   **to be tested**.
+
+## D23. Narrower crowd ranges: peak flow 0.7 to 1.9 L/min, outlet 3 to 5 mm
+
+- **Chosen:** each crowd user's peak flow is uniform from 0.7 to 1.9 L/min
+  (the paper's medium to high flow rates) and his outlet diameter uniform
+  from 3 to 5 mm (inside Wheeler et al. 2012, 2 to 10.5 mm). Both remain
+  placeholders (`[TODO]`). Before: 0.4 to 1.9 L/min and 3 to 7 mm.
+- **Reason:** the two were drawn independently, so many users had a low flow
+  through a wide outlet, which made unrealistically slow jets (0.4 L/min
+  through 7 mm leaves at about 0.17 m/s). 62% of users (93 of 150) could not
+  reach the middle of the inner wall at all. Low flow is still in the model:
+  every void ends with dribble slices down to 10% of peak (D9), so leaving
+  0.4 L/min out of the *peak* range does not remove slow streams.
+- **Alternatives:** keep the wide ranges; draw flow and outlet together
+  (correlated), which needs a source we do not have; move the target or the
+  standing distance instead.
+- **Kept for later:** the old ranges, as the named sensitivity case
+  `SENSITIVITY_WIDE_PEAK_FLOW_RANGE_L_PER_MIN` and
+  `SENSITIVITY_WIDE_OUTLET_DIAMETER_RANGE_MM` in `config.py` (not used by any
+  script yet).
+- **Evidence:** `check_aiming.py`, 150 users: out of reach fell from 93
+  (62.0%) to **34 (22.7%)**. A real peak-flow and outlet-size distribution is
+  **to be sourced**; how much the narrowing changes the GA's answer is **to
+  be tested** with the sensitivity case.

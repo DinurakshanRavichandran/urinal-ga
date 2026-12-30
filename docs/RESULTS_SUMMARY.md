@@ -1,3 +1,5 @@
+Results in this version use the placeholder splash curve; see tag v1-placeholder-splash.
+
 # Results summary (2026-12-30)
 
 Results of the urinal design pipeline: a genetic algorithm (NSGA-II) guided by

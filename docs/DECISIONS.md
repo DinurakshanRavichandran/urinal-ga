@@ -144,9 +144,30 @@ file says *why* each choice was made.
   right place). Whether 4 wall points give enough freedom is **to be tested**
   (e.g. compare GA results with 3, 4 and 6 wall points).
 
-## D12. Invalid designs: penalty or repair (OPEN)
+## D12. Invalid designs: constrained domination (settled in Step 5)
 
-- **Chosen:** not yet. `check_constraints()` only reports the broken rules.
+- **Chosen (2026-12-30):** neither penalty nor repair, but pymoo's
+  **constrained domination** (Deb 2000; used by NSGA-II). Each design's
+  constraint value is the number of rules it breaks
+  (`ga.count_broken_rules()`; 0 = valid). In every comparison: a valid design
+  always beats an invalid one; of two invalid designs, the one breaking
+  fewer rules wins; two valid designs are compared on their scores (rank,
+  then crowding distance).
+- **Why this rather than a penalty:** a penalty adds a made-up number to the
+  scores; too small and invalid designs win, too large and the GA cannot
+  cross the invalid region between two valid ones. Constrained domination
+  needs no such number, and invalid designs never compete on score with
+  valid ones.
+- **Why not repair:** we have no rule that turns an invalid design into
+  the *nearest* valid one (e.g. shrinking the lip projection changes the
+  shape the GA chose), and repairing changes genes behind the GA's back.
+- **Why not the death penalty:** throwing designs away wastes evaluations
+  and loses the information that a design is "nearly valid".
+- **Limit:** counting rules ignores *how badly* each is broken (e.g. 1 mm or
+  100 mm too far out). A measured amount per rule would guide the GA better
+  towards validity; **to be tested** if many final designs sit on the edge.
+- **Was (Step 3):** not yet chosen; `check_constraints()` only reported the
+  broken rules.
 - **Alternatives:**
   - **penalty:** score the design, then add a large number per broken rule,
     possibly scaled by how badly it is broken;
@@ -509,3 +530,80 @@ file says *why* each choice was made.
   R² above 0.95). How well it predicts the real scores is **to be tested**
   once the full 2000-design dataset exists; the first numbers, on the rows
   saved so far, are in the guide (Step 4a).
+
+## D25. The GA uses the pymoo library
+
+- **Chosen:** pymoo (Blank and Deb 2020, IEEE Access) for NSGA-II, its SBX
+  crossover, polynomial mutation, tournament selection and constrained
+  domination. Added to `requirements.txt` (your decision).
+- **Alternatives:** write NSGA-II by hand (non-dominated sorting, crowding
+  distance, operators: several hundred lines, each a place for a bug);
+  DEAP (more general, more set-up code); platypus (less used).
+- **Reason:** pymoo is a widely used, tested implementation by the group of
+  NSGA-II's author, so the GA itself is not a source of error and the
+  project's own code stays small (`src/ga.py`). Its one requirement that
+  breaks the coding style, a class for the problem, is kept to two short
+  methods.
+- **Evidence:** `tests/test_ga.py`: a tiny made-up problem gives a spread
+  front, every final design passes the constraints, and the same seed gives
+  the same front.
+
+## D26. NSGA-II with SBX, polynomial mutation and binary tournament
+
+- **Chosen:** NSGA-II (Deb et al. 2002) with two objectives, both minimised:
+  predicted `splash_fraction` and predicted `miss_fraction`. SBX crossover
+  (probability 0.9, eta 15), polynomial mutation (about one gene per child,
+  eta 20), binary tournament selection on validity, then front rank, then
+  crowding distance. 100 designs, 200 generations, 5 seeds. All in
+  `config.py`.
+- **Alternatives:**
+  - one objective, e.g. a weighted sum of splash and miss: needs a weight
+    we cannot justify, and finds one design instead of the trade-off;
+  - NSGA-III or MOEA/D: built for 3 or more objectives; with 2, NSGA-II is
+    the standard;
+  - SPEA2: similar results, less common.
+- **Reason:** splash and miss pull against each other (a design that catches
+  more streams also catches more at steep angles), so the honest answer is
+  the trade-off curve (Pareto front), which NSGA-II finds in one run. SBX
+  and polynomial mutation are made for real-valued genes like ours and keep
+  them inside their bounds. The settings are the usual published ones.
+- **Tournament:** pymoo's default compares two valid designs by domination;
+  it is set to rank then crowding distance, the textbook version you asked
+  for.
+- **Evidence:** on the surrogate one run takes about 2 minutes (126 s,
+  measured with a made-up surrogate; most of it is the constraint check).
+  Whether 200 generations are enough (the front stops moving) is **to be
+  tested** on the real surrogate.
+
+## D27. A surrogate gate: R² at least 0.7 for both scores
+
+- **Chosen:** `run_step5.py` cross-validates the surrogate first and refuses
+  to run the GA if R² is below 0.7 for either score, printing why.
+- **Reason:** the GA trusts the surrogate completely; if it ranks designs
+  badly, the front is noise. At R² 0.7 the forest explains 70% of the
+  differences between designs. 0.7 is our choice, not a sourced value.
+- **Alternatives:** no gate (check only at the end); a gate on mean
+  absolute error compared to the spread of the scores.
+- **Evidence:** `test_surrogate_gate`. Whether the real surrogate passes is
+  **to be tested** after the full dataset.
+
+## D28. Check the GA's designs on a new crowd of 1000 users
+
+- **Chosen:** about 10 designs spread along the joined Pareto front of the 5
+  seeds are scored with the real simulator on a **new** crowd: 1000 users,
+  seed 2027 (the dataset used the first 300 users of seed 42). The baselines
+  are scored on the same new crowd, so the comparison is fair.
+- **Reason:** two different errors can make the GA's answer look better than
+  it is:
+  - the surrogate is wrong where the GA looks hardest (the GA seeks out the
+    surrogate's mistakes), so its predictions must be checked with the
+    simulator;
+  - the designs may suit the particular 300 users they were scored on; new
+    users show whether the result holds for people never seen.
+  1000 users, not 300, so the check itself is precise (D17: 300 and 1000
+  users rank designs alike, rank correlation above 0.99).
+- **Alternatives:** check on the same 300 users (tests only the surrogate,
+  not new users); check the whole front (slow: about 26 s per design).
+- **Evidence:** `run_step5.py` prints predicted against real scores and how
+  many designs beat each baseline on both scores; **to be run** after the
+  full dataset and the Step 4 retrain.

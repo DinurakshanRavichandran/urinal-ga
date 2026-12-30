@@ -904,6 +904,35 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** the times are longer than usual because the full run was
   using the computer at the same time.
 
+### Step 5c: The genetic algorithm code, NSGA-II on the surrogate (2026-12-30)
+
+- **What we did:**
+  - `src/ga.py`: NSGA-II from pymoo. The genes and bounds are the
+    chromosome's. The two objectives are the surrogate's predicted
+    `splash_fraction` and `miss_fraction`. Invalid designs are handled by
+    constrained domination: each design's constraint value is how many rules
+    it breaks (D12). SBX crossover, polynomial mutation, binary tournament on
+    validity, rank, then crowding distance (D26). Also: join the fronts of
+    several runs, and pick designs spread along a front.
+  - `run_step5.py`: the surrogate gate (R² at least 0.7 for both scores,
+    D27); NSGA-II for 5 seeds; the joined front; about 10 designs checked
+    with the real simulator on a new 1000-user crowd (seed 2027, D28);
+    predicted against real scores; which designs beat each baseline on both
+    scores; `outputs/step5_pareto.png` and `outputs/step5_verified.csv`.
+    It refuses to run until `outputs/dataset.csv` holds all 2000 designs.
+  - `tests/test_ga.py`: 8 checks.
+  - GA settings in `config.py` (`GA_*`, `VERIFY_*`, `SURROGATE_MIN_R2`);
+    pymoo in `requirements.txt`.
+- **Why:** the GA finds the trade-off between splash and miss; the surrogate
+  makes it fast; the check on new users makes sure the answer is real.
+- **Output:** not run on the real dataset yet (as asked). A smoke test on a
+  made-up dataset of 300 designs (2 seeds, 20 designs × 10 generations, 3
+  designs checked on 30 users) ran end to end in 33 s. One full-size GA run
+  (100 × 200) took 126 s, so `run_step5.py` should take about 10 minutes
+  for the GA plus about 5 minutes for the checks.
+- **Uncertain:** whether 200 generations are enough; whether the front holds
+  up on new users.
+
 ---
 
 ## 3. File guide
@@ -922,7 +951,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/chromosome.py` | The GA chromosome: 7 genes, and `decode_chromosome()` which turns them into a smooth profile. | the tests; later the sampling, the dataset and `ga.py` |
 | `src/constraints.py` | Lists the rules a design breaks: gene bounds, protrusion, self-crossing, drainage. | `src/sampling.py`, the tests; later `ga.py` |
 | `src/sampling.py` | Latin hypercube sampling of designs, keeping only valid ones. | `make_dataset.py`, `check_crowd_size.py`, the tests |
-| `src/ga.py` | Placeholder for the genetic algorithm. No code yet. | nothing yet |
+| `src/ga.py` | The genetic algorithm: NSGA-II (pymoo) on the surrogate, with constrained domination for invalid designs; joins fronts and picks designs spread along one. | `run_step5.py`, the tests |
 | `src/surrogate.py` | The ML surrogate: a random forest per score, predicting `splash_fraction` and `miss_fraction` from the 7 genes; cross-validation and a predicted-against-true plot. | `run_step4.py`, the tests; later `ga.py` |
 | `tests/__init__.py` | Makes `tests` a package, so `python -m tests.test_simulator` works. | Python's import system |
 | `tests/test_simulator.py` | 11 simple checks with known answers, including one that the fast hit search matches a brute-force search. | you, before trusting results |
@@ -930,15 +959,17 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `src/aiming.py` | How crowd users aim: the target point, landing points, and the search for the best launch angle. | `src/evaluate.py`, the tests |
 | `tests/test_aiming.py` | 8 checks of the aiming: the target point, a stream landing near it, the coarse search, the formula by hand, out of reach, the formula against the search, the hybrid, one angle for all slices. | you, before trusting results |
 | `tests/test_surrogate.py` | 5 checks of the surrogate on made-up data with a known answer, so they do not need the dataset. | you, before trusting results |
+| `tests/test_ga.py` | 8 checks of the GA on a tiny made-up problem (every final design valid, same seed same front), the front helpers and the surrogate gate. | you, before trusting results |
 | `tests/test_step3.py` | 13 checks for the chromosome (including that no decoded wall sticks out past its lip), the constraints and the sampling. | you, before trusting results |
 | `run_step1.py` | Runs 9 users × 2 urinals × 3 outlet sizes, prints tables and saves the plot. | you; `run_step2.py` reuses two of its functions |
 | `run_step2.py` | Scores the bowl and the Cornucopia on a crowd of 1000 users, prints the scores and the time per design, and saves the angle histograms. | you |
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
 | `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
+| `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
-| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, and scikit-learn (for the surrogate only). | `pip install -r requirements.txt` |
+| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only) and pymoo (for the GA only). | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |
@@ -1558,6 +1589,90 @@ It reuses `warn_about_placeholders()` and `splash_free_for_display()` from
 - **Check:** look at the plot: points close to the line are good
   predictions.
 
+### `src/ga.py`
+
+#### `count_broken_rules(genes)`
+- **Does:** for each design (row), counts the messages from
+  `check_constraints()`. This is the constraint value pymoo uses: 0 means
+  valid, above 0 invalid.
+- **Inputs:** a table of genes. **Output:** one column of counts.
+- **Check:** `test_count_broken_rules`: the middle of every gene range gives
+  the same count as `check_constraints()`; every gene 50% past its upper
+  bound breaks at least 7 rules (one per gene).
+
+#### `SurrogateProblem` (a class, because pymoo needs one)
+- **Does:** tells pymoo the number of genes, their bounds, 2 objectives and
+  1 constraint. Its `_evaluate()` gets a whole population, predicts both
+  scores with the forests, and counts the broken rules.
+
+#### `make_nsga2(population_size)`
+- **Does:** builds NSGA-II with SBX crossover (probability 0.9, eta 15),
+  polynomial mutation (each gene with chance 1/7, eta 20), binary tournament
+  selection, and duplicate designs removed. Sets the tournament to compare
+  valid designs by rank, then crowding distance.
+- **Maths, in words:** SBX makes two children spread around their parents
+  like a one-point crossover of binary strings would; eta sets how close they
+  stay (15: fairly close). Polynomial mutation moves a gene by a random
+  amount, usually small (eta 20), never outside its bounds.
+
+#### `run_nsga2(forests, seed, population_size, generations)`
+- **Does:** one NSGA-II run; returns the final front's genes and predicted
+  scores, only valid designs (empty if none).
+- **Check:** `test_nsga2_runs_on_tiny_problem`,
+  `test_every_final_design_passes_the_constraints`,
+  `test_same_seed_gives_same_front`.
+
+#### `merge_fronts(all_genes, all_objectives)`
+- **Does:** joins several runs' fronts and keeps only designs that no other
+  design beats on both scores; sorted by splash.
+- **Check by hand:** of (0.1, 0.9), (0.5, 0.5), (0.9, 0.1) and (0.6, 0.6), the
+  last is beaten by (0.5, 0.5) on both, so 3 remain
+  (`test_merge_fronts_keeps_only_unbeaten_designs`).
+
+#### `pick_spread_designs(front_objectives, number_to_pick)`
+- **Does:** scales both scores to 0..1 over the front, measures the length
+  along the front point to point, puts targets at equal steps along it, and
+  picks the nearest design to each. Both ends are always picked.
+- **Check by hand:** 11 points evenly spaced on a straight front, pick 3 →
+  rows 0, 5 and 10 (`test_pick_spread_designs`).
+
+### `run_step5.py`
+
+#### `check_surrogate_gate(r2_by_score)`
+- **Does:** passes only if every score's cross-validated R² is at least
+  `SURROGATE_MIN_R2` (0.7); otherwise gives one message per failing score.
+- **Check:** `test_surrogate_gate`: 0.85 and 0.70 pass; 0.85 and 0.69 fail
+  with one message.
+
+#### `beats_on_both(design_scores, baseline_scores)`
+- **Does:** True if the design has lower splash **and** lower miss.
+
+#### `plot_pareto(...)`
+- **Does:** each seed's front (light grey), the joined front (blue line), the
+  picked designs predicted (hollow blue) and real (orange) joined by a thin
+  line, and both baselines (black squares, labelled).
+- **Check:** look at the plot: short orange lines mean the surrogate was
+  right on new users.
+
+#### `run_pipeline(...)` and `main()`
+- **Does:** `run_pipeline()` does the gate, the GA runs, the joined front, the
+  checks on the new crowd, the printed table and the files; its sizes are
+  inputs so it can be smoke-tested small. `main()` calls it with the
+  `config.py` settings, and only if the dataset holds all 2000 designs.
+
+### `tests/test_ga.py`
+
+| Test | Input | Expected |
+|---|---|---|
+| `test_nsga2_runs_on_tiny_problem` | forests trained on 150 made-up designs: splash = first gene scaled to 0..1, miss = 1 − splash; 20 designs × 10 generations | at least 2 front designs; each objective reaches below 0.3 |
+| `test_every_final_design_passes_the_constraints` | the same, seed 2 | every front design breaks no rules |
+| `test_same_seed_gives_same_front` | two runs, seed 3 | identical genes |
+| `test_count_broken_rules` | the middle of every range; every gene 50% too big | as `check_constraints()`; at least 7 |
+| `test_merge_fronts_keeps_only_unbeaten_designs` | 4 points, one beaten | 3 kept, sorted by splash |
+| `test_pick_spread_designs` | 11 evenly spaced points, pick 3; 4 points, pick 10 | rows 0, 5, 10; all 4 |
+| `test_surrogate_gate` | R² 0.85 and 0.70; 0.85 and 0.69 | pass; fail with 1 message |
+| `test_verification_crowd_is_new` | the two crowd seeds | different |
+
 ### `run_step4.py`
 
 #### `main()`
@@ -1782,6 +1897,12 @@ A design is 7 real numbers. Their order is `config.GENE_NAMES`.
 | `SURROGATE_SCORE_NAMES` | the two scores the surrogate predicts | our choice: one random forest each (D24) |
 | `SURROGATE_NUMBER_OF_TREES` = 300 | trees per random forest | numerical: a starting size, to be checked on the full dataset |
 | `SURROGATE_FOLDS` = 5, `SURROGATE_SEED` = 0 | cross-validation folds, and the seed of the split and forests | numerical: a common choice; any fixed seed works |
+| `SURROGATE_MIN_R2` = 0.7 | the surrogate gate in `run_step5.py` | our choice (D27) |
+| `GA_POPULATION_SIZE` = 100, `GA_GENERATIONS` = 200, `GA_SEEDS` = 1 to 5 | NSGA-II size, length and repeats | numerical: common starting values; whether the front settles is to be tested |
+| `GA_CROSSOVER_PROBABILITY` = 0.9, `GA_CROSSOVER_ETA` = 15 | SBX crossover | the usual NSGA-II values (Deb et al. 2002; pymoo's defaults) |
+| `GA_MUTATION_ETA` = 20, `GA_MUTATION_PROBABILITY_PER_GENE` = 1/7 | polynomial mutation | the usual values: about one gene changed per child |
+| `GA_DESIGNS_TO_VERIFY` = 10 | designs from the front checked with the simulator | our choice: about 4 minutes on 1000 users |
+| `VERIFY_CROWD_SIZE` = 1000, `VERIFY_CROWD_SEED` = 2027 | the new crowd for the check | numerical: a seed different from 42, so all users are new (D28) |
 
 ### Values NOT sourced yet (TODO placeholders)
 
@@ -1887,6 +2008,14 @@ python -m tests.test_surrogate
 
 **Correct output:** five `PASS` lines, then `5 of 5 tests passed`.
 
+The Step 5 tests (about a minute):
+
+```
+python -m tests.test_ga
+```
+
+**Correct output:** eight `PASS` lines, then `8 of 8 tests passed`.
+
 Make the training dataset. For a first check, score only the first 50 designs
 (about 7 minutes, including about 1 minute to make the designs):
 
@@ -1917,6 +2046,27 @@ python run_step4.py
 
 **Correct output:** the number of rows, then for each score its R² and mean
 absolute error; it saves `outputs/step4_predicted_vs_true.png`.
+
+Score both baselines on the dataset's crowd (about a minute):
+
+```
+python score_baselines.py
+```
+
+**Correct output:** bowl 0.4737 and 0.4460; Cornucopia 0.0163 and 0.6513.
+
+Optimise and check (only after the full dataset; about 15 minutes):
+
+```
+python run_step5.py
+```
+
+**Correct output:** both R² values and "Surrogate gate passed" (or "SURROGATE
+GATE FAILED" with the reason, and nothing more); the front size for each
+seed; the baselines and a table of predicted against real scores on 1000
+new users; how many designs beat each baseline on both scores. It saves
+`outputs/step5_pareto.png` and `outputs/step5_verified.csv`. With an
+unfinished dataset it only says how many designs it holds.
 
 Check the crowd size (about 13 minutes):
 

@@ -345,6 +345,50 @@ SURROGATE_NUMBER_OF_TREES = 300
 SURROGATE_FOLDS = 5
 SURROGATE_SEED = 0
 
+# The surrogate gate (run_step5.py): the GA only runs if the cross-validated
+# R^2 is at least this for EVERY score. [NUMERICAL] our choice: below 0.7 the
+# forest explains less than 70% of the differences between designs, too
+# little to trust its ranking of designs.
+SURROGATE_MIN_R2 = 0.7
+
+# ---------------------------------------------------------------------------
+# Genetic algorithm: NSGA-II (Step 5, src/ga.py and run_step5.py)
+# ---------------------------------------------------------------------------
+
+# Designs in each generation, and how many generations. [NUMERICAL] common
+# starting sizes for 7 genes and 2 objectives; the surrogate is fast, so
+# 100 x 200 = 20,000 predictions take seconds. To be checked: the front
+# should stop moving well before the last generation.
+GA_POPULATION_SIZE = 100
+GA_GENERATIONS = 200
+
+# Independent GA runs, one per seed, to see whether the front depends on luck.
+GA_SEEDS = [1, 2, 3, 4, 5]
+
+# SBX crossover (simulated binary crossover): the chance that two parents are
+# crossed, and its distribution index (larger = children closer to their
+# parents). [NUMERICAL] the usual values for NSGA-II (Deb et al. 2002; also
+# pymoo's defaults).
+GA_CROSSOVER_PROBABILITY = 0.9
+GA_CROSSOVER_ETA = 15.0
+
+# Polynomial mutation: its distribution index (larger = smaller changes),
+# and the chance that each gene is mutated (1 / number of genes, so about
+# one gene per child). [NUMERICAL] the usual values for NSGA-II.
+GA_MUTATION_ETA = 20.0
+GA_MUTATION_PROBABILITY_PER_GENE = 1.0 / len(GENE_NAMES)
+
+# How many designs to pick from the final Pareto front, spread along it, and
+# check with the real simulator. [NUMERICAL] our choice: about 10 designs at
+# about 25 s each on 1000 users.
+GA_DESIGNS_TO_VERIFY = 10
+
+# Verification crowd: NEW users, not the ones the dataset was scored on, to
+# check the results hold for people the surrogate never saw. [NUMERICAL] a
+# seed different from POPULATION_SEED (42); 1000 users as in Step 2.
+VERIFY_CROWD_SIZE = 1000
+VERIFY_CROWD_SEED = 2027
+
 # ---------------------------------------------------------------------------
 # Cornucopia profile (second baseline, from the paper)
 # ---------------------------------------------------------------------------

@@ -3,8 +3,9 @@ constraints.py - check whether a design is allowed.
 
 check_constraints(genes) returns a list of text messages, one per broken
 rule. An empty list means the design is valid. It does NOT decide what to do
-with an invalid design (give it a penalty, or repair it): that choice is left
-for the GA step (see docs/DECISIONS.md, D12).
+with an invalid design: the GA (src/ga.py) uses the number of broken rules
+for constrained domination, so a valid design always beats an invalid one
+(see docs/DECISIONS.md, D12).
 
 The rules:
     1. every gene inside its bounds, including the lip height inside the

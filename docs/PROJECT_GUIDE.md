@@ -883,6 +883,27 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   on 300 random zig-zag profiles, the same True/False for all 300. Time
   64.8 s → 6.7 s (about 7 ms per design). The Step 3 tests pass.
 
+### Step 5b: Both baselines on the narrower crowd (2026-12-30)
+
+- **What we did:** new script `score_baselines.py` scores the baseline bowl
+  and the crowd Cornucopia on the dataset's crowd (300 users, seed 42, with
+  the Step 3r ranges). It was run while the full dataset run was going.
+  `run_step5.py` reuses its two functions on the verification crowd.
+- **Why:** the dataset's designs must be compared with baselines scored on
+  the same users and the same rules.
+- **Output:**
+
+  | Design | splash_fraction | miss_fraction | time |
+  |---|---|---|---|
+  | Baseline bowl | 0.4737 | 0.4460 | 23.2 s |
+  | Crowd Cornucopia | 0.0163 | 0.6513 | 26.9 s |
+
+  (Old ranges: bowl 0.296 and 0.665; Cornucopia 0.012 and 0.807.) Of the
+  first 50 designs, 38 miss less than the bowl, 48 splash less, and 36 do
+  both. None splashes less than the Cornucopia, and so none beats it on both.
+- **Uncertain:** the times are longer than usual because the full run was
+  using the computer at the same time.
+
 ---
 
 ## 3. File guide
@@ -915,6 +936,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `check_crowd_size.py` | Scores 20 random designs on 300 and on 1000 users and prints how much the scores differ. | you, to justify the 300-user crowd |
 | `check_aiming.py` | Checks the aiming formula on 150 users (free-flight distance to the target), counts out-of-reach and blocked users, and compares with the angle search for information. | you, to judge the hybrid aim |
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
+| `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
 | `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, and scikit-learn (for the surrogate only). | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
@@ -1652,6 +1674,22 @@ and prints PASS or FAIL.
   rest up to `number_to_score`, and prints progress every 50 designs.
 - **Check:** `python make_dataset.py 50` run twice: the second run says
   "50 designs already saved" and scores 0.
+
+### `score_baselines.py`
+
+#### `baseline_profiles()`
+- **Does:** gives the two baselines as (name, x, z): the baseline bowl and the
+  Cornucopia traced for the crowd.
+
+#### `score_baselines(crowd)`
+- **Does:** scores both baselines on a crowd with the real simulator.
+- **Inputs:** a crowd from `make_population()`. **Output:** one dictionary per
+  baseline with its name, both scores and the time in seconds.
+
+#### `main()`
+- **Does:** scores both on the dataset's crowd (300 users, seed 42) and
+  prints the scores.
+- **Check:** bowl 0.4737 and 0.4460; Cornucopia 0.0163 and 0.6513.
 
 ### `check_aiming.py`
 

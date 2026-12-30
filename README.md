@@ -109,6 +109,7 @@ Run all commands from the project folder (the folder this README is in).
 | `tests/test_surrogate.py` | Checks of the surrogate on made-up data |
 | `run_step4.py` | Cross-validates the surrogate on the saved dataset rows and plots predicted against true |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
+| `score_baselines.py` | Scores the bowl and the Cornucopia on the dataset's crowd |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |
 | `check_aiming.py` | Checks the aiming formula on 150 users and counts users out of reach |
 | `docs/PROJECT_GUIDE.md` | Learning guide: pipeline, process log, every file and function explained, assumptions, viva questions |

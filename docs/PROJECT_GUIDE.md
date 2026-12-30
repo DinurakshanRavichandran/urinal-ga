@@ -1073,6 +1073,30 @@ This choice is open: see `docs/DECISIONS.md`, D12.
   caption note "visualisation of the 2D profile, extruded; the simulation
   itself is 2D", and the 30 degree shares as finding 7.
 
+### Step 5h: Diagrams, Step 2 again, and the submission zip (2026-12-30)
+
+- **What we did:**
+  - Ran `python run_step2.py` again, so `outputs/step2_scores.png` uses the
+    current crowd ranges (Step 3r). 1000 users, seed 42: bowl splash
+    0.4704, miss 0.4508; Cornucopia 0.0163, 0.6506 (on the first 300 of
+    these users: 0.4737, 0.4460 and 0.0163, 0.6513).
+  - New script `make_diagrams.py`, drawn with matplotlib boxes and arrows at
+    300 dpi, 8 inches wide (readable at A4 text width):
+    - `outputs/diagram_holistic.png`: problem → AI solution (simulate an
+      uncertain crowd, learn a fast surrogate, optimise with NSGA-II) →
+      output;
+    - `outputs/diagram_modular.png`: one box per module with the main
+      inputs and outputs on the arrows; the dataset → surrogate ↔ NSGA-II
+      loop in its own region; ML modules orange, EC modules blue.
+  - README: a full "How to run" section (install, tests, every script and
+    what it makes).
+  - Made `submission/urinal-ga-code.zip` by hand for hand-in. `submission/`
+    is in `.gitignore`.
+- **Why:** the report needs the overview diagrams, and the hand-in needs
+  everything in one file.
+- **Check:** look at both diagrams: no text crosses a box edge or another
+  label.
+
 ---
 
 ## 3. File guide
@@ -1108,6 +1132,7 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
 | `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
 | `make_paper_figures.py` | Draws paper-style figures for the bowl, the Cornucopia and GA designs 1 and 2: 3D extrusions, angle maps on the surfaces, and angle histograms. | you, for the report |
+| `make_diagrams.py` | Draws the holistic and modular overview diagrams (`outputs/diagram_holistic.png`, `outputs/diagram_modular.png`). | you, for the report |
 | `make_final_figures.py` | Draws the final figures: GA designs and baselines with streams (`outputs/final_profiles.png`) and GA convergence (`outputs/ga_convergence.png`). | you, for the report |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
@@ -1965,6 +1990,21 @@ and prints PASS or FAIL.
 - **Check:** look at both figures: the convergence lines should flatten
   well before generation 200.
 
+### `make_diagrams.py`
+
+#### `draw_box()`, `draw_tag()`, `draw_arrow()`, `draw_region()`, `new_canvas()`
+- **Does:** small drawing helpers: a rounded box with a bold title and body
+  text; a small "ML" or "EC" label; an arrow with an optional label on a
+  white background; a dashed background region with a label; a blank figure
+  whose units are the drawing's own (equal scales, so boxes keep their
+  shape).
+
+#### `make_holistic_diagram()` and `make_modular_diagram()`
+- **Does:** place the boxes and arrows by hand (positions in canvas units)
+  and save each diagram at 300 dpi.
+- **Check:** look at both diagrams after any change of text: a longer label
+  can cross a box edge.
+
 ### `make_paper_figures.py`
 
 #### `figure_designs()`
@@ -2280,6 +2320,14 @@ seed; the baselines and a table of predicted against real scores on 1000
 new users; how many designs beat each baseline on both scores. It saves
 `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. With an
 unfinished dataset it only says how many designs it holds.
+
+Draw the overview diagrams (seconds):
+
+```
+python make_diagrams.py
+```
+
+**Correct output:** two "Saved" lines.
 
 Draw the paper-style figures (after `run_step5.py`; about 3 minutes):
 

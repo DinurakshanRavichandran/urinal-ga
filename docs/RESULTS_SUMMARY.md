@@ -190,6 +190,9 @@ the figures.
 | `outputs/fig_3d_renders.png` | The bowl, the Cornucopia and GA designs 1 and 2, each side profile extruded 400 mm wide and drawn in 3D, same view | `python make_paper_figures.py` |
 | `outputs/fig_angle_maps.png` | The same four surfaces coloured by the mean impact angle (volume-weighted) of the caught streams in each 20 mm height band: green below 30 degrees, red above, grey where nothing hits. All slices, 1000 new users | `python make_paper_figures.py` |
 | `outputs/fig_angle_histograms.png` | Share of the caught volume in 10 degree bands from 0 to 90 degrees, with a line at 30 degrees and the percentage at or below 30 degrees, for the four designs | `python make_paper_figures.py` |
+| `outputs/diagram_holistic.png` | Holistic view: problem → AI solution (simulate an uncertain crowd, learn a fast surrogate, optimise with NSGA-II) → output | `python make_diagrams.py` |
+| `outputs/diagram_modular.png` | Modular view: every module with its main inputs and outputs, the dataset → surrogate ↔ NSGA-II loop, ML and EC modules marked | `python make_diagrams.py` |
+| `outputs/step2_scores.png` | Step 2: impact angle histograms of both baselines on 1000 users (seed 42) | `python run_step2.py` |
 | `outputs/step5_pareto.png` | The 5 seeds' fronts, the joined front, the 10 verified designs (predicted and real) and both baselines | `python run_step5.py` |
 | `outputs/step4_predicted_vs_true.png` | Surrogate: cross-validated prediction against the true score, for both scores | `python run_step4.py` |
 
@@ -200,7 +203,8 @@ In `fig_angle_maps.png` the colour bar is stretched below 30 degrees (half
 the bar covers 0 to 30 degrees, half 30 to 90), so the change from green to
 red falls at the critical angle.
 
-The table of verified designs is saved as `outputs/step5_verified.csv`. The
-earlier `outputs/step1_compare.png` and `outputs/step2_scores.png` come from
-the validation steps, and `step2_scores.png` predates the current crowd
-ranges. Run `python run_step2.py` again before using it.
+The table of verified designs is saved as `outputs/step5_verified.csv`.
+`outputs/step1_compare.png` comes from the Step 1 validation (the paper's
+nine users, horizontal launch). `outputs/step2_scores.png` was made again
+with the current crowd: bowl splash 0.4704, miss 0.4508; Cornucopia 0.0163,
+0.6506 (1000 users, seed 42).

@@ -24,15 +24,20 @@ The plan:
    (fixed random seed), each with a falling "dribble" flow. Two scores, both
    0 to 1 and lower is better: `splash_fraction` (volume-weighted relative
    splash) and `miss_fraction` (share of volume not caught).
-3. **Step 3 (in progress):** a 7-gene real-coded chromosome, design
-   constraints, Latin hypercube sampling of valid designs, and a training
-   dataset of scored designs for the ML helper.
-4. **Step 4 (to do):** an ML surrogate that predicts the simulator's output,
-   and a GA that searches urinal profiles for low scores across the crowd.
+3. **Step 3 (done):** a 7-gene real-coded chromosome, design constraints,
+   Latin hypercube sampling of valid designs, and a dataset of 2000 scored
+   designs.
+4. **Step 4 (done):** a random forest surrogate that predicts both scores
+   from the genes (cross-validated R² 0.86 and 0.89).
+5. **Step 5 (done):** NSGA-II on the surrogate, with the best designs checked
+   by the real simulator on 1000 new users. Results:
+   `docs/RESULTS_SUMMARY.md`.
 
 ## How to run
 
-You need Python 3 and the packages in `requirements.txt`.
+Run every command from the project folder (the folder this README is in).
+
+**1. Install** (Python 3.11 was used):
 
 ```
 python -m venv venv
@@ -40,57 +45,39 @@ venv\Scripts\activate          (Windows)   or   source venv/bin/activate   (Mac/
 pip install -r requirements.txt
 ```
 
-Run the tests:
+**2. Run the tests** (each prints one PASS line per test, then "N of N
+tests passed"; all six take about 3 minutes):
 
 ```
 python -m tests.test_simulator
 python -m tests.test_step2
 python -m tests.test_step3
 python -m tests.test_aiming
+python -m tests.test_surrogate
+python -m tests.test_ga
 ```
 
-Run Step 1. It prints one results table per outlet diameter and urinal,
-and saves `outputs/step1_compare.png`:
+**3. Run each step**, in order. Everything a script makes goes in
+`outputs/`.
 
-```
-python run_step1.py
-```
+| Command | What it does and makes | Time |
+|---|---|---|
+| `python run_step1.py` | Step 1: 3 heights x 3 flows on the bowl and the Cornucopia; prints tables; `outputs/step1_compare.png` | under 1 min |
+| `python run_step2.py` | Step 2: both baselines on 1000 users; prints the scores; `outputs/step2_scores.png` | about 2 min |
+| `python check_aiming.py` | Checks the aiming formula on 150 users; prints the counts | seconds |
+| `python check_crowd_size.py` | Checks that 300 users rank designs like 1000; prints the differences | about 13 min |
+| `python make_dataset.py` | Step 3: scores 2000 designs on 300 users; `outputs/dataset.csv` (restartable; `python make_dataset.py 50` does the first 50 only) | about 3 hours |
+| `python score_baselines.py` | Both baselines on the dataset's 300 users; prints the scores | about 1 min |
+| `python run_step4.py` | Step 4: cross-validates the surrogate; prints R² and errors; `outputs/step4_predicted_vs_true.png` | about 30 s |
+| `python run_step5.py` | Step 5: surrogate gate, NSGA-II for 5 seeds, check of 10 designs on 1000 new users; `outputs/step5_pareto.png`, `outputs/step5_verified.csv` | about 15 min |
+| `python make_final_figures.py` | `outputs/final_profiles.png` (designs with streams), `outputs/ga_convergence.png` | about 2 min |
+| `python make_paper_figures.py` | `outputs/fig_3d_renders.png`, `outputs/fig_angle_maps.png`, `outputs/fig_angle_histograms.png` | about 3 min |
+| `python make_diagrams.py` | `outputs/diagram_holistic.png`, `outputs/diagram_modular.png` | seconds |
 
-Run Step 2. It scores the bowl and the Cornucopia on the crowd, prints the
-scores and the time per design, and saves `outputs/step2_scores.png`
-(about 2.5 minutes):
-
-```
-python run_step2.py
-```
-
-Make the training dataset (`python make_dataset.py 50` scores only the
-first 50 designs; the full run takes about 4 hours and can be stopped and
-restarted), and check that a 300-user crowd is enough:
-
-```
-python make_dataset.py
-python check_crowd_size.py
-python check_aiming.py
-```
-
-Cross-validate the surrogate on the dataset rows saved so far:
-
-```
-python run_step4.py
-```
-
-After the full dataset: score the baselines on the same crowd, then optimise
-with NSGA-II and check the results on new users:
-
-```
-python score_baselines.py
-python run_step5.py
-python make_final_figures.py
-python make_paper_figures.py
-```
-
-Run all commands from the project folder (the folder this README is in).
+`run_step4.py` needs `outputs/dataset.csv`. `run_step5.py` needs the full
+dataset (2000 rows). The two figure scripts need `outputs/step5_verified.csv`
+from `run_step5.py`. The submission zip already holds `outputs/dataset.csv`,
+so the 3-hour step can be skipped.
 
 ## Folder guide
 
@@ -122,6 +109,7 @@ Run all commands from the project folder (the folder this README is in).
 | `run_step4.py` | Cross-validates the surrogate on the saved dataset rows and plots predicted against true |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `make_paper_figures.py` | Draws paper-style figures: 3D extrusions, angle maps and angle histograms |
+| `make_diagrams.py` | Draws the holistic and modular overview diagrams for the report |
 | `make_final_figures.py` | Draws the final profile and GA convergence figures |
 | `score_baselines.py` | Scores the bowl and the Cornucopia on the dataset's crowd |
 | `check_crowd_size.py` | Checks that 300 users give nearly the same scores as 1000 |

@@ -11,6 +11,9 @@ env/
 # Generated results (plots, tables) - recreate them by running the scripts
 outputs/
 
+# The submission zip (made by hand for hand-in, not stored in git)
+submission/
+
 # Editor and OS files
 .vscode/
 .idea/

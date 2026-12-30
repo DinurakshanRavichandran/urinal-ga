@@ -868,6 +868,21 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Uncertain:** whether 2000 rows are enough, and whether 300 trees is
   right, is to be checked on the full dataset.
 
+### Step 5a: A faster self-crossing check (2026-12-30)
+
+- **What we did:** in `constraints.profile_crosses_itself()`, the quick
+  height test is now done with numpy arrays for all later pieces at once,
+  instead of one pair at a time in Python. The exact test and the order of
+  the pairs are unchanged.
+- **Why:** the GA will check the constraints of about 100,000 designs (100
+  designs × 200 generations × 5 seeds). At 30 ms each, mostly spent in this
+  function, that would take about 50 minutes.
+- **Output:** on 1000 random designs (genes drawn from 80% of the lower
+  bound to 120% of the upper bound, so some break the rules),
+  `check_constraints()` gives exactly the same list as before for all 1000;
+  on 300 random zig-zag profiles, the same True/False for all 300. Time
+  64.8 s → 6.7 s (about 7 ms per design). The Step 3 tests pass.
+
 ---
 
 ## 3. File guide
@@ -1365,7 +1380,8 @@ Notation: `g = 9.81 m/s²`. Angles in degrees unless the name says `_rad`.
 - **Why:** a shape that crosses itself cannot be built.
 - **Maths:** for each pair of non-neighbouring pieces: if their height ranges
   do not overlap, skip; otherwise use `segment_intersection` (section on
-  `simulator.py`).
+  `simulator.py`). The height test is done with numpy for all later pieces
+  at once (since Step 5a), which is 10 times faster with the same answers.
 - **Check by hand:** the pieces (0.30, 0.40)→(0.10, 0.60) and
   (0.10, 0.40)→(0.30, 0.60) form an X and cross at (0.20, 0.50), so the answer
   is **True**.

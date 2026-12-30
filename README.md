@@ -55,6 +55,7 @@ python -m tests.test_step3
 python -m tests.test_aiming
 python -m tests.test_surrogate
 python -m tests.test_ga
+python -m tests.test_mesh
 ```
 
 **3. Run each step**, in order. Everything a script makes goes in
@@ -72,11 +73,12 @@ python -m tests.test_ga
 | `python run_step5.py` | Step 5: surrogate gate, NSGA-II for 5 seeds, check of 10 designs on 1000 new users; `outputs/step5_pareto.png`, `outputs/step5_verified.csv` | about 15 min |
 | `python make_final_figures.py` | `outputs/final_profiles.png` (designs with streams), `outputs/ga_convergence.png` | about 2 min |
 | `python make_paper_figures.py` | `outputs/fig_3d_renders.png`, `outputs/fig_angle_maps.png`, `outputs/fig_angle_histograms.png` | about 3 min |
+| `python make_3d_models.py` | `outputs/fig_3d_realistic.png` (realistic render), STL models and profile CSVs in `outputs/models/` | seconds |
 | `python make_diagrams.py` | `outputs/diagram_holistic.png`, `outputs/diagram_modular.png` | seconds |
 
 `run_step4.py` needs `outputs/dataset.csv`. `run_step5.py` needs the full
 dataset (2000 rows). The two figure scripts need `outputs/step5_verified.csv`
-from `run_step5.py`. The submission zip already holds `outputs/dataset.csv`
+from `run_step5.py`, and so does `make_3d_models.py`. The submission zip already holds `outputs/dataset.csv`
 and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
 15-minute Step 5 run can be skipped before making the figures.
 
@@ -110,6 +112,9 @@ and `outputs/step5_verified.csv`, so the 3-hour dataset run and the
 | `run_step4.py` | Cross-validates the surrogate on the saved dataset rows and plots predicted against true |
 | `make_dataset.py` | Scores random valid designs and saves them to `outputs/dataset.csv` (restartable) |
 | `make_paper_figures.py` | Draws paper-style figures: 3D extrusions, angle maps and angle histograms |
+| `src/mesh.py` | Turns a 2D profile into a closed 3D solid with rounded edges; saves STL and profile CSV |
+| `make_3d_models.py` | Realistic 3D render, STL models and profile CSVs of the Cornucopia and GA designs 1 and 2 |
+| `tests/test_mesh.py` | Checks of the 3D solid and the STL and CSV files |
 | `make_diagrams.py` | Draws the holistic and modular overview diagrams for the report |
 | `make_final_figures.py` | Draws the final profile and GA convergence figures |
 | `score_baselines.py` | Scores the bowl and the Cornucopia on the dataset's crowd |

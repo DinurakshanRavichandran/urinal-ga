@@ -1097,6 +1097,41 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 - **Check:** look at both diagrams: no text crosses a box edge or another
   label.
 
+### Step 5i: Realistic 3D render, STL models and profile CSVs (2026-12-30)
+
+- **What we did:**
+  - New module `src/mesh.py`. It turns a 2D side profile into a closed 3D
+    solid: at every profile point one cross-section, 400 mm wide, built
+    along the profile's back normal (away from the user). The front corners
+    of each section are rounded (radius 50 mm). The section reaches back to
+    the wall where the back normal points at it; where it does not (a
+    surface that faces upwards, like the Cornucopia's slope), the solid is a
+    30 mm plate under the surface. Sections are at least 1 mm deep, so the
+    solid never shrinks to a line where it meets the wall.
+  - New script `make_3d_models.py`, for the crowd Cornucopia and GA designs
+    1 and 2:
+    - `outputs/fig_3d_realistic.png`: the solids with smooth shading (an
+      even light, a diffuse light and a soft highlight on each triangle), a
+      back wall and a floor, the same view for all three; labelled
+      "visualisation of the optimised 2D profile";
+    - `outputs/models/<name>.stl`: each solid as an STL file in mm
+      (numpy-stl, added to `requirements.txt`);
+    - `outputs/models/<name>_profile.csv`: each 2D profile, columns `x_mm`
+      and `z_mm`.
+  - New tests `tests/test_mesh.py` (6 checks).
+- **Why:** a picture that looks like a real urinal for the report, and files
+  that others can open, print or re-use.
+- **First try, and the fix:** the first version filled the space from the
+  wall to the profile at each height. For the Cornucopia that put the
+  material **above** its slope, on the side the streams come from. Building
+  each section along the back normal puts it under the slope.
+- **Output:** Cornucopia 4.87 L (a 30 mm plate), GA design 1 28.9 L, GA
+  design 2 32.61 L. All three STL files are watertight: once points at the
+  same place are merged, every edge is shared by exactly two triangles,
+  wound in opposite directions.
+- **Uncertain:** the width, the corner radius and the plate thickness are
+  display choices; they enter no score (D29).
+
 ---
 
 ## 3. File guide
@@ -1132,11 +1167,14 @@ This choice is open: see `docs/DECISIONS.md`, D12.
 | `run_step4.py` | Cross-validates the surrogate on the rows of `outputs/dataset.csv` saved so far; prints R² and mean absolute error per score; saves `outputs/step4_predicted_vs_true.png`. | you |
 | `run_step5.py` | Runs NSGA-II on the surrogate for 5 seeds and checks about 10 front designs with the real simulator on 1000 new users; saves `outputs/step5_pareto.png` and `outputs/step5_verified.csv`. Needs the full dataset. | you |
 | `make_paper_figures.py` | Draws paper-style figures for the bowl, the Cornucopia and GA designs 1 and 2: 3D extrusions, angle maps on the surfaces, and angle histograms. | you, for the report |
+| `src/mesh.py` | Turns a 2D profile into a closed 3D solid with rounded front edges; saves it as STL, and the profile as CSV. Display only. | `make_3d_models.py`, the tests |
+| `make_3d_models.py` | Draws `outputs/fig_3d_realistic.png` and saves the STL models and profile CSVs in `outputs/models/` for the Cornucopia and GA designs 1 and 2. | you, for the report |
+| `tests/test_mesh.py` | 6 checks of the 3D solid: closed and consistently wound, volumes by hand, back on the wall, a slope becomes a plate below it, the front follows the profile, STL and CSV files. | you, before trusting results |
 | `make_diagrams.py` | Draws the holistic and modular overview diagrams (`outputs/diagram_holistic.png`, `outputs/diagram_modular.png`). | you, for the report |
 | `make_final_figures.py` | Draws the final figures: GA designs and baselines with streams (`outputs/final_profiles.png`) and GA convergence (`outputs/ga_convergence.png`). | you, for the report |
 | `score_baselines.py` | Scores the baseline bowl and the crowd Cornucopia on the dataset's 300-user crowd. | you; `run_step5.py` reuses its functions |
 | `make_dataset.py` | Scores 2000 random valid designs on 300 users and saves them to `outputs/dataset.csv`, one row at a time; can be stopped and restarted. | you; later the ML helper reads its output |
-| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only) and pymoo (for the GA only). | `pip install -r requirements.txt` |
+| `requirements.txt` | The packages needed: numpy, matplotlib, pandas, scipy, scikit-learn (for the surrogate only), pymoo (for the GA only) and numpy-stl (for the STL files only). | `pip install -r requirements.txt` |
 | `.gitignore` | Stops git storing caches, virtual environments, `outputs/` and personal Claude Code settings. | git |
 | `.claude/settings.json` | Shared Claude Code settings for this project (turns off attribution lines in commits). | Claude Code |
 | `README.md` | Short project summary and how to run it. | readers of the repository |
@@ -2043,6 +2081,79 @@ and prints PASS or FAIL.
   once on the 1000 new users and passes the results to both angle figures.
 - **Check:** the printed scores must match the Step 5 table.
 
+### `src/mesh.py`
+
+#### `rounded_section(depth_m, half_width_m, corner_radius_m, points_per_part)`
+- **Does:** the outline of one cross-section in its own flat frame: a
+  rectangle from the back (0) to the front (depth) and across the width,
+  with the two front corners rounded. 5 parts (left side, left corner,
+  front, right corner, right side) of `points_per_part` points, plus the
+  back right corner. The radius shrinks if the section is shallower.
+- **Check by hand:** depth 0.1, half width 0.2, radius 0.05, 2 points per
+  part: the first point is (0, −0.2), the third is the corner start
+  (0.05, −0.2), the fifth is the front (0.1, −0.15), the last (0, 0.2).
+
+#### `back_normals(profile_x_m, profile_z_m)`
+- **Does:** the profile's direction turned by 90 degrees, at every point,
+  turned the way that points away from the user (whose streams come from
+  the front and above).
+- **Check by hand:** a vertical profile going up gives (−1, 0), towards the
+  wall. A slope going down towards the wall, like the Cornucopia, gives a
+  normal pointing down, under the slope.
+
+#### `profile_solid(profile_x_m, profile_z_m, width_m, corner_radius_m, points_per_part, plate_thickness_m)`
+- **Does:** places one rounded section at every profile point, along the
+  back normal. Depth: the distance to the wall along the normal if it points
+  within 60 degrees of straight at the wall, otherwise the plate thickness;
+  never less than 1 mm. Joins neighbouring sections with two triangles per
+  gap, closes the ends with fans of triangles, and flips every triangle if
+  the volume comes out negative, so all normals point outwards.
+- **Check by hand:** a vertical profile 0.1 m from the wall, 0.8 m tall,
+  0.4 m wide, corner radius 0.05 m: volume (0.1 × 0.4 − 2 × (0.05² −
+  π × 0.05² / 4)) × 0.8 = 0.03114 m³.
+
+#### `signed_volume_m3(vertices_m, faces)`
+- **Does:** adds up the signed volumes of the small cones from the origin to
+  each triangle. Positive when the normals point outwards.
+- **Check:** a unit cube with outward normals gives 1.
+
+#### `face_normals(vertices_m, faces)`
+- **Does:** unit normal and area of each triangle (zero normal for a
+  triangle with no area).
+
+#### `save_stl(vertices_m, faces, path)` and `save_profile_csv(profile_x_m, profile_z_m, path)`
+- **Does:** writes the solid as a binary STL in mm, leaving out triangles
+  with no area; writes the profile as `x_mm,z_mm` rows.
+- **Check:** open the CSV: the first GA design 1 row is about 109.3, 158.3
+  (the lip).
+
+### `make_3d_models.py`
+
+#### `view_direction()`, `shaded_colours(normals)`, `visible_triangles(vertices_m, faces)`
+- **Does:** the direction to the viewer for the fixed view (elevation 35,
+  azimuth −55 degrees); a colour per triangle from an even light (0.42), a
+  diffuse light (0.55 × the cosine to the light) and a soft highlight; only
+  the triangles facing the viewer are drawn, so the drawing order stays
+  right.
+
+#### `draw_room(axes)`, `setup_scene(axes, title)`, `size_note(...)`, `main()`
+- **Does:** the back wall and floor; the same limits, equal scale and view
+  on every panel with no axes; a line of sizes under each panel. `main()`
+  builds each solid, saves its STL and CSV, and draws the figure.
+- **Check:** the printed volumes: Cornucopia 4.87 L, GA design 1 28.9 L,
+  GA design 2 32.61 L.
+
+### `tests/test_mesh.py`
+
+| Test | Input | Expected |
+|---|---|---|
+| `test_solid_is_closed_and_consistently_wound` | a vertical profile, a slope, a profile that meets the wall | every edge used once each way |
+| `test_straight_profile_volume` | vertical profile, 200 points per part | volume within 0.1% of the hand value |
+| `test_straight_profile_reaches_the_wall` | vertical profile 0.1 m out | x runs from 0 to 0.1 |
+| `test_slope_is_a_plate_below_the_surface` | slope from (0.35, 0.6) to (0, 0.4) | volume of a 30 mm plate within 2%; no point above the slope |
+| `test_front_follows_the_profile` | the slope | every profile point is a vertex |
+| `test_stl_and_csv_files` | a profile that meets the wall | STL watertight after merging points, top at 1000 mm; CSV gives the profile back in mm |
+
 ### `score_baselines.py`
 
 #### `baseline_profiles()`
@@ -2269,6 +2380,14 @@ python -m tests.test_ga
 
 **Correct output:** nine `PASS` lines, then `9 of 9 tests passed`.
 
+The 3D model tests (seconds):
+
+```
+python -m tests.test_mesh
+```
+
+**Correct output:** six `PASS` lines, then `6 of 6 tests passed`.
+
 Make the training dataset. For a first check, score only the first 50 designs
 (about 7 minutes, including about 1 minute to make the designs):
 
@@ -2328,6 +2447,16 @@ python make_diagrams.py
 ```
 
 **Correct output:** two "Saved" lines.
+
+Make the realistic render, STL models and profile CSVs (after
+`run_step5.py`; seconds):
+
+```
+python make_3d_models.py
+```
+
+**Correct output:** one line per design (Cornucopia 4.87 L, GA design 1
+28.9 L, GA design 2 32.61 L) and "Saved outputs\fig_3d_realistic.png".
 
 Draw the paper-style figures (after `run_step5.py`; about 3 minutes):
 

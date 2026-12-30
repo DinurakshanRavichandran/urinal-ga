@@ -612,3 +612,27 @@ file says *why* each choice was made.
   the bowl on both scores, 3 of 10 the Cornucopia. Baselines moved by at
   most 0.018 between the two crowds. Real splash was below predicted for
   all 10 (the forest is cautious at the extremes).
+
+## D29. The realistic render: a solid built along the back normal
+
+- **Chosen:** for `fig_3d_realistic.png` and the STL files, each 2D profile
+  becomes a closed solid 400 mm wide. At each profile point a cross-section
+  runs from the profile along its back normal (away from the user): to the
+  wall where the normal points at it, otherwise as a 30 mm plate. The front
+  corners are rounded (50 mm radius). Sections are at least 1 mm deep.
+- **Reason:** the front of the solid is exactly the surface the simulation
+  uses, the solid sits against the wall like a wall-hung urinal, and a
+  surface that faces upwards (the Cornucopia) gets its material underneath,
+  not on the side the streams come from. The 1 mm floor keeps the STL
+  watertight where the profile meets the wall.
+- **Alternatives:**
+  - fill from the wall to the profile at each height: tried first; it puts
+    the Cornucopia's material above its slope;
+  - a thin shell of fixed thickness everywhere: closer to real ceramic, but
+    the GA designs would float off the wall with open sides;
+  - a flat extrusion (as in `fig_3d_renders.png`): not closed, so no STL.
+- **Evidence (2026-12-30):** tests pass: closed and consistently wound;
+  volumes match hand values (0.1% for a box with rounded corners, 2% for a
+  plate). All three STL files are watertight once coincident points are
+  merged. The width, radius and plate thickness are display choices and
+  enter no score.

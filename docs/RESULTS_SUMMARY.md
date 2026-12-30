@@ -188,6 +188,7 @@ the figures.
 | `outputs/final_profiles.png` | GA designs 1 and 2, the bowl and the Cornucopia, with the peak streams of 20 new users (green: caught at 30 degrees or less; red: above; grey: missed) | `python make_final_figures.py` |
 | `outputs/ga_convergence.png` | Best predicted splash and miss per generation, GA seed 1 | `python make_final_figures.py` |
 | `outputs/fig_3d_renders.png` | The bowl, the Cornucopia and GA designs 1 and 2, each side profile extruded 400 mm wide and drawn in 3D, same view | `python make_paper_figures.py` |
+| `outputs/fig_3d_realistic.png` | The Cornucopia and GA designs 1 and 2 as closed solids, 400 mm wide with rounded front edges, smoothly shaded in front of a back wall, same view | `python make_3d_models.py` |
 | `outputs/fig_angle_maps.png` | The same four surfaces coloured by the mean impact angle (volume-weighted) of the caught streams in each 20 mm height band: green below 30 degrees, red above, grey where nothing hits. All slices, 1000 new users | `python make_paper_figures.py` |
 | `outputs/fig_angle_histograms.png` | Share of the caught volume in 10 degree bands from 0 to 90 degrees, with a line at 30 degrees and the percentage at or below 30 degrees, for the four designs | `python make_paper_figures.py` |
 | `outputs/diagram_holistic.png` | Holistic view: problem → AI solution (simulate an uncertain crowd, learn a fast surrogate, optimise with NSGA-II) → output | `python make_diagrams.py` |
@@ -202,6 +203,17 @@ The extrusion width (400 mm) is for drawing only and enters no calculation.
 In `fig_angle_maps.png` the colour bar is stretched below 30 degrees (half
 the bar covers 0 to 30 degrees, half 30 to 90), so the change from green to
 red falls at the critical angle.
+
+**Caption note for `fig_3d_realistic.png`:** "visualisation of the
+optimised 2D profile". The width (400 mm), the rounded edges (50 mm radius)
+and the Cornucopia's 30 mm plate are for display only; the simulation itself
+is 2D (D29).
+
+**3D models and profiles** (`python make_3d_models.py`), in
+`outputs/models/`: `cornucopia.stl`, `ga_design_1.stl`, `ga_design_2.stl`
+(the same solids, in mm, watertight) and `cornucopia_profile.csv`,
+`ga_design_1_profile.csv`, `ga_design_2_profile.csv` (the 2D profiles,
+columns `x_mm`, `z_mm`).
 
 The table of verified designs is saved as `outputs/step5_verified.csv`.
 `outputs/step1_compare.png` comes from the Step 1 validation (the paper's
